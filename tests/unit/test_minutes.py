@@ -1,7 +1,14 @@
 from datetime import date
 
 from mediawg_dashboard.minutes import (
+    ArchivedMinutes,
+    MailPost,
     Meeting,
+    clean_subject,
+    date_words,
+    group_title,
+    split_by_window,
+    index_window_start,
     MinutesCache,
     Topic,
     agenda_dates,
@@ -10,7 +17,8 @@ from mediawg_dashboard.minutes import (
     canonical_minutes_url,
     extract_minutes_urls,
     issue_links,
-    minutes_post_hrefs,
+    minutes_group,
+    minutes_posts,
     minutes_url_for,
     month_needs_scan,
     parse_minutes,
@@ -108,7 +116,21 @@ def test_minutes_post_hrefs_keeps_only_minutes_subjects():
         '<li><a id="msg4" href="0004.html">Agenda for 10 Nov</a></li>'
         '<li><a id="msg5" href="0005.html">Re: [minutes] Media WG 4 Nov</a></li>'
     )
-    assert minutes_post_hrefs(html) == ["0003.html", "0005.html"]
+    assert minutes_posts(html) == [
+        ("0003.html", "Minutes from Media WG meetings at TPAC 2026"),
+        ("0005.html", "Re: [minutes] Media WG 4 Nov"),
+    ]
+
+
+def test_minutes_posts_unescapes_subjects():
+    html = '<a id="m" href="0001.html">Minutes: WebRTC &amp; Media WG joint</a>'
+    assert minutes_posts(html) == [("0001.html", "Minutes: WebRTC & Media WG joint")]
+
+
+def test_clean_subject_drops_reply_and_list_prefixes():
+    assert clean_subject("Re: [minutes] Minutes from Media WG 4 Nov") == "Minutes from Media WG 4 Nov"
+    assert clean_subject("Fwd: Re: Minutes") == "Minutes"
+    assert clean_subject("Minutes from TPAC") == "Minutes from TPAC"
 
 
 def test_agenda_dates_parses_teleconference_and_joint_names():
@@ -264,6 +286,12 @@ def _cached(url, d):
     return Meeting(url=url, date=d, title="Media WG")
 
 
+def test_url_needs_fetch_never_fetches_outside_the_window():
+    old = "https://www.w3.org/2024/06/18-mediawg-minutes.html"
+    assert index_window_start(TODAY) > date(2024, 6, 18)
+    assert not url_needs_fetch(old, MinutesCache(), TODAY)
+
+
 def test_url_needs_fetch_new_url():
     assert url_needs_fetch(EME_URL, MinutesCache(), TODAY)
 
@@ -365,3 +393,83 @@ def test_spec_minutes_summary_latest_day_and_totals():
 
 def test_spec_minutes_summary_absent_for_untagged_spec():
     assert "webcodecs" not in spec_minutes_summaries(_tagged())
+
+
+# --- Index window: indexed vs link-only --------------------------------------
+
+def _meeting(url, d, title="Media WG"):
+    return Meeting(url=url, date=d, title=title, topics=[Topic(id="a", title="t")])
+
+
+def test_split_by_window_indexes_recent_and_links_older():
+    recent = "https://www.w3.org/2026/11/12-mediawg-minutes.html"
+    aged = "https://www.w3.org/2025/03/11-mediawg-minutes.html"
+    mailed_old = "https://www.w3.org/2023/09/15-webrtc-minutes.html"
+    mailed_recent = "https://www.w3.org/2026/10/27-mediawg-minutes.html"
+    cache = MinutesCache(
+        meetings={recent: _meeting(recent, date(2026, 11, 12)), aged: _meeting(aged, date(2025, 3, 11), "Media WG call")},
+        months={"2023Sep": {"0006.html": MailPost(subject="Re: Minutes from Media WG and WebRTC joint", urls=[mailed_old])},
+                "2026Oct": {"0001.html": MailPost(subject="Minutes 27 Oct", urls=[mailed_recent])}},
+    )
+    indexed, archived = split_by_window(cache, TODAY)
+    assert [m.url for m in indexed] == [recent]
+    assert archived == [
+        ArchivedMinutes(url=aged, date=date(2025, 3, 11), title="Media WG call"),
+        ArchivedMinutes(url=mailed_old, date=date(2023, 9, 15), title="webrtc minutes",
+                        subject="Minutes from Media WG and WebRTC joint"),
+    ]  # newest first; the mailed recent URL is not link-only
+
+
+def test_split_by_window_never_titles_a_page_with_a_mail_subject():
+    # One mail announced three TPAC days; its subject's date fits only one.
+    urls = [f"https://www.w3.org/2022/09/{d}-mediawg-minutes.html" for d in (14, 15, 16)]
+    cache = MinutesCache(months={"2022Sep": {"0001.html": MailPost(
+        subject="Media WG - TPAC 2022 meeting - 2022-09-16", urls=urls)}})
+    _, archived = split_by_window(cache, TODAY)
+    assert {a.title for a in archived} == {"Media WG minutes"}
+    assert {a.subject for a in archived} == {"Media WG - TPAC 2022 meeting - 2022-09-16"}
+
+
+def test_group_title_names_media_wg_and_other_groups_by_slug():
+    assert group_title("https://www.w3.org/2022/09/14-mediawg-minutes.html") == "Media WG minutes"
+    assert group_title("https://www.w3.org/2022/09/14-tt-minutes.html") == "tt minutes"
+
+
+def test_split_by_window_prefers_the_parsed_title_for_an_aged_page():
+    url = "https://www.w3.org/2025/03/11-mediawg-minutes.html"
+    cache = MinutesCache(
+        meetings={url: _meeting(url, date(2025, 3, 11), "Media WG")},
+        months={"2025Mar": {"0002.html": MailPost(subject="Minutes from Media WG meeting 11 March 2025", urls=[url])}},
+    )
+    _, archived = split_by_window(cache, TODAY)
+    assert [a.title for a in archived] == ["Media WG"]
+
+
+def test_date_words_spell_out_the_month():
+    assert date_words(date(2024, 6, 18)) == "18 June 2024"
+
+
+def test_build_index_carries_link_only_minutes_without_topics():
+    a = ArchivedMinutes(url="https://www.w3.org/2024/06/18-mediawg-minutes.html",
+                        date=date(2024, 6, 18), title="Minutes from W3C Media WG meeting 18 June 2024")
+    idx = build_index([], METAS, [a])
+    assert idx["archived"] == [{
+        "url": a.url, "date": "2024-06-18", "date_label": "18 Jun 2024",
+        "when": "18 June 2024", "title": a.title, "subject": "",
+    }]
+    assert idx["meetings"] == []
+
+
+def test_minutes_group_reads_the_url_slug():
+    assert minutes_group("https://www.w3.org/2023/09/15-webrtc-minutes.html") == "webrtc"
+
+
+def test_window_label_names_the_index_window():
+    from mediawg_dashboard.minutes import WINDOW_LABEL
+    assert WINDOW_LABEL == "last 6 months"
+    assert build_index([], METAS)["window_label"] == WINDOW_LABEL
+
+
+def test_indexed_meetings_carry_no_search_date_words():
+    # Only link-only rows are searched by date; indexed meetings don't need it.
+    assert "when" not in build_index(_tagged(), METAS)["meetings"][0]

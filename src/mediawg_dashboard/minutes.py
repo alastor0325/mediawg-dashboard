@@ -9,6 +9,10 @@ Sources (none is complete on its own):
 * the agenda files in w3c/media-wg/meetings — one per scheduled call;
 * a short daily probe of recent dates — minutes go up before anyone mails them.
 
+Only the last ``INDEX_WINDOW_DAYS`` of minutes are fetched and indexed in full.
+Older minutes are never fetched: they are listed link-only, found by date or by
+the subject of the mail that announced them.
+
 Minutes are scribe.perl output: one ``<h3 id=…>`` per agenda topic, each inside
 its own ``<section>``. Each topic becomes one search result that deep-links to
 ``<minutes-url>#<h3 id>``. Attendee lists and speaker names are not indexed.
@@ -19,13 +23,17 @@ from __future__ import annotations
 import re
 from collections import Counter
 from datetime import date, timedelta
-from urllib.parse import urlsplit
+from html import unescape as html_unescape
 
 from bs4 import BeautifulSoup, Tag
 from pydantic import BaseModel, Field
 
 from mediawg_dashboard.model import SpecMeta
 
+# Minutes this recent are fetched and indexed in full (about six months).
+INDEX_WINDOW_DAYS = 183
+# How the page names the window ("last 6 months"); one place, used everywhere.
+WINDOW_LABEL = f"last {round(INDEX_WINDOW_DAYS / 30.5)} months"
 # A meeting this recent may still be edited by the scribe; re-fetch it each run.
 # Older pages are treated as final and served from the cache.
 REFRESH_WINDOW_DAYS = 30
@@ -44,7 +52,10 @@ _POST_RE = re.compile(r'href="(\d+\.html)">([^<]*)')
 _AGENDA_RE = re.compile(r"^(\d{4})-(\d{2})-(\d{2})-.*-agenda\.md$")
 _GITHUB_REF_RE = re.compile(r"https?://github\.com/([\w.-]+/[\w.-]+)/(?:issues|pull)/(\d+)")
 _TITLE_DATE_RE = re.compile(r"\s*[–-]\s*\d{1,2}\s+\w+\s+\d{4}\s*$")
-_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+_MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July",
+                "August", "September", "October", "November", "December"]
+_MONTHS = [name[:3] for name in _MONTH_NAMES]
+_SUBJECT_PREFIX_RE = re.compile(r"^\s*(?:(?:re|fwd?)\s*:\s*|\[[^\]]*\]\s*)*", re.IGNORECASE)
 
 
 class Topic(BaseModel):
@@ -63,11 +74,30 @@ class Meeting(BaseModel):
     topics: list[Topic] = Field(default_factory=list)
 
 
+class MailPost(BaseModel):
+    """A "Minutes …" post on the mailing list and the minutes pages it links."""
+
+    subject: str
+    urls: list[str] = Field(default_factory=list)
+
+
+class ArchivedMinutes(BaseModel):
+    """Minutes older than the index window: a link, never fetched."""
+
+    url: str
+    date: date
+    # The page's own title if it was indexed before, else a neutral one from the
+    # URL ("Media WG minutes"). Never the mail subject: one mail often announces
+    # several days or groups, so its date and group can be wrong for this page.
+    title: str
+    subject: str = ""  # the announcing mail's subject, shown + searched as context
+
+
 class MinutesCache(BaseModel):
     """On-disk state between refreshes (``data/minutes_cache.json``)."""
 
-    # "2026Nov" -> {post href -> minutes URLs it links}; only complete scans are stored.
-    months: dict[str, dict[str, list[str]]] = Field(default_factory=dict)
+    # "2026Nov" -> {post href -> post}; only complete scans are stored.
+    months: dict[str, dict[str, MailPost]] = Field(default_factory=dict)
     meetings: dict[str, Meeting] = Field(default_factory=dict)  # url → parsed meeting
     missing: dict[str, date] = Field(default_factory=dict)  # url → last day it 404/403'd
 
@@ -75,7 +105,7 @@ class MinutesCache(BaseModel):
 class SpecMinutes(BaseModel):
     """What the spec panel shows on its "Last in minutes" line."""
 
-    total: int  # topics tagged with this spec, all time
+    total: int  # topics tagged with this spec in the index window
     latest_date: date
     latest_title: str
     latest_url: str  # minutes URL + #anchor of the first topic that day
@@ -93,9 +123,25 @@ def canonical_minutes_url(url: str) -> str | None:
     return f"https://www.w3.org/{y}/{mo}/{d}-{group.lower()}-minutes.html"
 
 
+def _parse_minutes_url(url: str) -> tuple[date, str]:
+    """(meeting date, group slug) from a minutes URL."""
+    y, mo, d, group = _MINUTES_RE.match(url).groups()
+    return date(int(y), int(mo), int(d)), group.lower()
+
+
+def minutes_group(url: str) -> str:
+    """The W3C group slug in a minutes URL ("mediawg", "webrtc")."""
+    return _parse_minutes_url(url)[1]
+
+
 def minutes_date(url: str) -> date:
-    y, mo, d, _ = _MINUTES_RE.match(url).groups()
-    return date(int(y), int(mo), int(d))
+    return _parse_minutes_url(url)[0]
+
+
+def group_title(url: str) -> str:
+    """Neutral title for a page known only by its URL: "Media WG minutes"."""
+    group = minutes_group(url)
+    return f"{'Media WG' if group == 'mediawg' else group} minutes"
 
 
 def extract_minutes_urls(text: str) -> list[str]:
@@ -112,9 +158,18 @@ def archive_months(index_html: str) -> list[str]:
     return sorted(set(_MONTH_RE.findall(index_html)), key=_month_key)
 
 
-def minutes_post_hrefs(month_html: str) -> list[str]:
-    """Message links in a month index whose subject mentions minutes."""
-    return [href for href, subject in _POST_RE.findall(month_html) if "minutes" in subject.lower()]
+def minutes_posts(month_html: str) -> list[tuple[str, str]]:
+    """(href, subject) of each message in a month index whose subject mentions minutes."""
+    return [
+        (href, _clean(html_unescape(subject)))
+        for href, subject in _POST_RE.findall(month_html)
+        if "minutes" in subject.lower()
+    ]
+
+
+def clean_subject(subject: str) -> str:
+    """'Re: [minutes] Minutes from Media WG 4 Nov' -> 'Minutes from Media WG 4 Nov'."""
+    return _SUBJECT_PREFIX_RE.sub("", subject).strip() or subject
 
 
 def agenda_dates(filenames: list[str]) -> list[date]:
@@ -247,7 +302,13 @@ def month_needs_scan(month: str, cache: MinutesCache, today: date) -> bool:
     return month not in cache.months or month in (current, _previous_month(today))
 
 
+def index_window_start(today: date) -> date:
+    return today - timedelta(days=INDEX_WINDOW_DAYS)
+
+
 def url_needs_fetch(url: str, cache: MinutesCache, today: date) -> bool:
+    if minutes_date(url) < index_window_start(today):
+        return False  # outside the index window: link-only, never fetched
     horizon = today - timedelta(days=REFRESH_WINDOW_DAYS)
     if url in cache.meetings:
         return cache.meetings[url].date >= horizon
@@ -263,8 +324,9 @@ def _label(meta: SpecMeta) -> str:
     return min(spec_names(meta), key=len)
 
 
-def newest_first(meetings: list[Meeting]) -> list[Meeting]:
-    return sorted(meetings, key=lambda m: (m.date, m.url), reverse=True)
+def newest_first(items):
+    """Meetings or archived minutes, newest first (ties broken by URL)."""
+    return sorted(items, key=lambda m: (m.date, m.url), reverse=True)
 
 
 def issue_links(issues: list[str], own_repos: set[str]) -> list[dict]:
@@ -287,11 +349,47 @@ def _topic_payload(t: Topic, repos: dict[str, str]) -> dict:
     return payload
 
 
-def build_index(meetings: list[Meeting], metas: list[SpecMeta]) -> dict:
+def split_by_window(
+    cache: MinutesCache, today: date
+) -> tuple[list[Meeting], list[ArchivedMinutes]]:
+    """(indexed meetings inside the window, link-only minutes before it).
+
+    Link-only rows come from every minutes URL the mailing list announced, and
+    from pages indexed in earlier runs that have since aged out of the window."""
+    start = index_window_start(today)
+    indexed = [m for m in cache.meetings.values() if m.date >= start]
+    archived: dict[str, ArchivedMinutes] = {}
+    for m in cache.meetings.values():
+        if m.date < start:
+            archived[m.url] = ArchivedMinutes(url=m.url, date=m.date, title=m.title)
+    for posts in cache.months.values():
+        for post in posts.values():
+            for url in post.urls:
+                d = minutes_date(url)
+                if d >= start:
+                    continue
+                subject = clean_subject(post.subject)
+                if url in archived:
+                    archived[url].subject = archived[url].subject or subject
+                else:
+                    archived[url] = ArchivedMinutes(url=url, date=d, title=group_title(url), subject=subject)
+    return indexed, newest_first(archived.values())
+
+
+def date_words(d: date) -> str:
+    """Extra search words for a date: "18 June 2024" also matches "june 2024"."""
+    return f"{d.day} {_MONTH_NAMES[d.month - 1]} {d.year}"
+
+
+def build_index(
+    meetings: list[Meeting], metas: list[SpecMeta], archived: list[ArchivedMinutes] | None = None
+) -> dict:
     """The payload both the browse list (server-rendered) and the in-browser
-    search read, so labels and links are computed once, here."""
+    search read, so labels and links are computed once, here. Indexed meetings
+    carry topics; link-only (``archived``) ones carry only date and title."""
     repos = {m.shortname: m.repo.lower() for m in metas}
     return {
+        "window_label": WINDOW_LABEL,
         "specs": [
             {"shortname": m.shortname, "label": _label(m), "names": spec_names(m)}
             for m in metas
@@ -306,6 +404,17 @@ def build_index(meetings: list[Meeting], metas: list[SpecMeta]) -> dict:
                 "topics": [_topic_payload(t, repos) for t in m.topics],
             }
             for m in newest_first(meetings)
+        ],
+        "archived": [
+            {
+                "url": a.url,
+                "date": a.date.isoformat(),
+                "date_label": format_meeting_date(a.date),
+                "when": date_words(a.date),
+                "title": a.title,
+                "subject": a.subject,
+            }
+            for a in newest_first(archived or [])
         ],
     }
 
@@ -331,8 +440,9 @@ def format_meeting_date(d: date) -> str:
     return f"{d.day} {_MONTHS[d.month - 1]} {d.year}"
 
 
-def minutes_stats(meetings: list[Meeting]) -> dict:
+def minutes_stats(meetings: list[Meeting], archived: list[ArchivedMinutes] | None = None) -> dict:
     """Counts for the Minutes page's summary strip."""
+    archived = archived or []
     topics = [t for m in meetings for t in m.topics]
     dates = [m.date for m in meetings]
     return {
@@ -340,6 +450,7 @@ def minutes_stats(meetings: list[Meeting]) -> dict:
         "topics": len(topics),
         "resolutions": sum(len(t.resolutions) for t in topics),
         "tagged": sum(1 for t in topics if t.specs),
-        "first_year": min(dates).year if dates else None,
         "latest": max(dates) if dates else None,
+        "archived": len(archived),
+        "archived_first_year": min(a.date for a in archived).year if archived else None,
     }

@@ -93,6 +93,10 @@
         };
       }
     }
+    // Link-only rows match on title (group), spelled-out date and mail subject.
+    for (const a of index.archived || []) {
+      if (!a._n) a._n = normalize([a.title, a.when, a.subject].join(" "));
+    }
     return index;
   }
 
@@ -135,7 +139,19 @@
     });
     // Stable sort: equal scores keep newest-first meeting order.
     if (opts.sort === "score") hits.sort((a, b) => b.score - a.score);
-    return { hits, meetings: meetingSet.size };
+    return { hits, meetings: meetingSet.size, archived: searchArchived(index, opts, tokens) };
+  }
+
+  /* Older minutes are link-only (never fetched): they match on their date and
+   * title words only, and have no spec tags or resolutions to filter on. */
+  function searchArchived(index, opts, tokens) {
+    if (opts.spec || opts.res) return [];
+    const out = [];
+    for (const a of index.archived || []) {
+      if (opts.year && !a.date.startsWith(opts.year)) continue;
+      if (tokens.every((tok) => hasWord(a._n, tok))) out.push(a);
+    }
+    return out;
   }
 
   /* A short excerpt around the first query word, as [{text, mark}] segments so
@@ -245,15 +261,25 @@
     return li;
   }
 
-  function meetingHead(m) {
+  // Text with the query's words wrapped in <mark> (built with textContent).
+  function marked(tag, cls, text, tokens) {
+    const e = el(tag, cls);
+    for (const seg of highlight(text, tokens || [])) {
+      e.appendChild(seg.mark ? el("mark", null, seg.text) : document.createTextNode(seg.text));
+    }
+    return e;
+  }
+
+  function meetingHead(m, tokens) {
     const h = el("div", "mres-head");
     h.appendChild(el("span", "mtg-date", m.date_label));
-    h.appendChild(el("span", "mtg-title", m.title));
+    h.appendChild(marked("span", "mtg-title", m.title, tokens));
     const a = el("a", "mtg-link", "minutes ↗");
     a.href = m.url;
     h.appendChild(a);
     return h;
   }
+
 
   function init() {
     const index = root.MINUTES_INDEX;
@@ -286,14 +312,39 @@
       browse.hidden = true;
       results.hidden = false;
       const tokens = tokenize(st.q);
-      const { hits, meetings } = search(index, st);
+      const { hits, meetings, archived } = search(index, st);
       const spec_hit = index.specs.find((s) => tokens.length && s.names.concat([s.label]).some((n) => normalize(n) === tokens.join(" ")));
-      status.textContent = hits.length
-        ? hits.length + " topic" + (hits.length === 1 ? "" : "s") + " in " + meetings + " meeting" + (meetings === 1 ? "" : "s") +
-          (spec_hit ? " · includes topics tagged " + spec_hit.label : "") +
-          (hits.length > MAX_RESULTS ? " · showing the first " + MAX_RESULTS + " — narrow the search" : "")
-        : "No topics match. Try fewer words, or clear the filters.";
+      const plural = (n, w) => n + " " + w + (n === 1 ? "" : "s");
+      const parts = [hits.length
+        ? plural(hits.length, "topic") + " in " + plural(meetings, "meeting") + " (" + index.window_label + ")"
+        : "No topics in the " + index.window_label];
+      if (spec_hit && hits.length) parts.push("includes topics tagged " + spec_hit.label);
+      if (archived.length) parts.push(archived.length + " older minutes, link only");
+      if (hits.length > MAX_RESULTS) parts.push("showing the first " + MAX_RESULTS + " — narrow the search");
+      status.textContent = hits.length || archived.length
+        ? parts.join(" · ")
+        : "Nothing matches. Try fewer words, or clear the filters.";
       const shown = hits.slice(0, MAX_RESULTS);
+      renderTopics(st, shown, tokens);
+      renderArchived(archived.slice(0, MAX_RESULTS), tokens);
+    }
+
+    function renderArchived(list, tokens) {
+      if (!list.length) return;
+      const head = el("div", "section-head");
+      head.appendChild(el("span", "section-label", "— Older minutes · link only"));
+      head.appendChild(el("span", "section-rule"));
+      results.appendChild(head);
+      for (const a of list) {
+        const sec = el("section", "mres mres-archived");
+        const h = meetingHead(a, tokens);
+        sec.appendChild(h);
+        if (a.subject) sec.appendChild(marked("p", "mres-sub", "announced: " + a.subject, tokens));
+        results.appendChild(sec);
+      }
+    }
+
+    function renderTopics(st, shown, tokens) {
       if (st.sort === "score") {
         const ul = el("ul", "mtopics mtopics-flat");
         for (const h of shown) {

@@ -107,3 +107,32 @@ test("highlight and snippet mark only word-start matches", () => {
   const segs = S.snippet({ text: "an implementation detail; EME later", resolutions: [] }, ["eme"]);
   assert.deepEqual(segs.filter((s) => s.mark).map((s) => s.text), ["EME"]);
 });
+
+function withArchived() {
+  const idx = index();
+  idx.archived = [
+    { url: "https://w/2024/06/18", date: "2024-06-18", date_label: "18 Jun 2024", when: "18 June 2024", title: "Media WG minutes", subject: "Minutes from W3C Media WG meeting 18 June 2024" },
+    { url: "https://w/2023/09/15", date: "2023-09-15", date_label: "15 Sep 2023", when: "15 September 2023", title: "webrtc minutes", subject: "Minutes from Media WG and WebRTC WG joint meeting" },
+  ];
+  return idx;
+}
+
+test("link-only older minutes match on date, group title and mail subject", () => {
+  const urls = (r) => r.archived.map((a) => a.url);
+  assert.deepEqual(urls(S.search(withArchived(), { q: "june 2024" })), ["https://w/2024/06/18"]);
+  assert.deepEqual(urls(S.search(withArchived(), { q: "webrtc" })), ["https://w/2023/09/15"]);
+  assert.deepEqual(urls(S.search(withArchived(), { q: "joint" })), ["https://w/2023/09/15"]);
+  // Topics of old minutes are unknown, so a topic word finds no old rows.
+  assert.deepEqual(urls(S.search(withArchived(), { q: "rotation" })), []);
+});
+
+test("link-only rows follow the year filter and drop out under spec/resolution filters", () => {
+  const idx = withArchived();
+  assert.equal(S.search(idx, { q: "", year: "2023" }).archived.length, 1);
+  assert.equal(S.search(idx, { q: "minutes", spec: "encrypted-media" }).archived.length, 0);
+  assert.equal(S.search(idx, { q: "minutes", res: true }).archived.length, 0);
+});
+
+test("an index without link-only rows still searches", () => {
+  assert.deepEqual(S.search(index(), { q: "eme" }).archived, []);
+});

@@ -2,6 +2,7 @@ import json
 from datetime import date, datetime, timezone
 
 from mediawg_dashboard.minutes import (
+    ArchivedMinutes,
     Meeting,
     SpecMinutes,
     Topic,
@@ -31,6 +32,11 @@ def _meetings():
     ]
 
 
+def _archived():
+    return ArchivedMinutes(url="https://www.w3.org/2019/09/16-mediawg-minutes.html",
+                           date=date(2019, 9, 16), title="Minutes from Media WG TPAC 2019")
+
+
 def _index():
     return build_index(_meetings(), [EME])
 
@@ -46,9 +52,9 @@ def test_format_meeting_date_has_no_leading_zero():
 
 
 def test_minutes_stats_counts_and_span():
-    s = minutes_stats(_meetings())
+    s = minutes_stats(_meetings(), [_archived()])
     assert s == {"meetings": 2, "topics": 3, "resolutions": 1, "tagged": 2,
-                 "first_year": 2020, "latest": date(2026, 11, 12)}
+                 "latest": date(2026, 11, 12), "archived": 1, "archived_first_year": 2019}
 
 
 def test_minutes_stats_empty():
@@ -117,9 +123,32 @@ def test_minutes_page_never_shows_attendees():
     assert "Attendees" not in render_minutes(_index(), _meetings(), NOW)
 
 
+def test_both_pages_name_the_window_from_one_label():
+    from mediawg_dashboard.minutes import WINDOW_LABEL
+    assert f"Meetings · {WINDOW_LABEL}" in render_minutes(_index(), _meetings(), NOW)
+    assert f"none in the {WINDOW_LABEL}" in render_index([_spec()], NOW, minutes={})
+
+
 def test_minutes_page_empty_state():
     html = render_minutes(build_index([], [EME]), [], NOW)
-    assert "No minutes indexed yet" in html
+    assert "No minutes in the last 6 months yet" in html
+    assert '<p class="marchived-note">' not in html
+
+
+def test_minutes_page_explains_link_only_older_minutes():
+    a = _archived()
+    html = render_minutes(build_index(_meetings(), [EME], [a]), _meetings(), NOW, [a])
+    assert "1 older minutes, back to 2019, are not indexed" in html
+    assert '<a href="#year=2019" target="_self">2019</a>' in html
+    assert "+ 1 older, link only (since 2019)" in html
+    assert '<option value="2019">2019</option>' in html  # year filter covers link-only rows
+
+
+def test_minutes_page_browse_list_shows_only_indexed_meetings():
+    a = _archived()
+    html = render_minutes(build_index(_meetings(), [EME], [a]), _meetings(), NOW, [a])
+    browse = html.split('id="mbrowse"')[1].split('<p class="marchived-note">')[0]
+    assert a.url not in browse
 
 
 def test_minutes_data_js_is_parseable_and_safe():
@@ -157,7 +186,7 @@ def test_panel_last_in_minutes_omits_more_when_single_topic():
 def test_panel_last_in_minutes_none_found():
     html = render_index([_spec()], NOW, minutes={})
     panel = html.split("Last in minutes")[1].split("</dd>")[0]
-    assert "none in the indexed minutes" in panel
+    assert "none in the last 6 months" in panel
 
 
 def test_panel_last_in_minutes_unknown_shows_dash():

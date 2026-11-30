@@ -8,6 +8,8 @@ from jinja2 import Environment, FileSystemLoader, select_autoescape
 from mediawg_dashboard.activity import ACTIVITY_WINDOW_DAYS
 from mediawg_dashboard.analysis import registry_view, shipping_cross_engine, spec_view
 from mediawg_dashboard.minutes import (
+    WINDOW_LABEL,
+    ArchivedMinutes,
     Meeting,
     SpecMinutes,
     format_meeting_date,
@@ -93,18 +95,27 @@ def render_index(
         charter_url=CHARTER_URL,
         activity_window_days=ACTIVITY_WINDOW_DAYS,
         minutes=minutes,
+        window_label=WINDOW_LABEL,
     )
 
 
-def render_minutes(index: dict, meetings: list[Meeting], refreshed_at: datetime) -> str:
-    """The Minutes tab: a server-rendered browse list (works without JS) plus the
-    search controls that minutes-search.js drives over minutes-data.js."""
+def render_minutes(
+    index: dict,
+    meetings: list[Meeting],
+    refreshed_at: datetime,
+    archived: list[ArchivedMinutes] | None = None,
+) -> str:
+    """The Minutes tab: a server-rendered list of the indexed meetings (works
+    without JS) plus the search controls that minutes-search.js drives over
+    minutes-data.js. Link-only older minutes are reachable through search."""
+    archived = archived or []
     return _env().get_template("minutes.html.j2").render(
         meetings=index["meetings"],
         specs=index["specs"],
         labels={s["shortname"]: s["label"] for s in index["specs"]},
-        stats=minutes_stats(meetings),
-        years=sorted({m.date.year for m in meetings}, reverse=True),
+        stats=minutes_stats(meetings, archived),
+        window_label=WINDOW_LABEL,
+        years=sorted({m.date.year for m in [*meetings, *archived]}, reverse=True),
         refreshed_iso=_refreshed_label(refreshed_at),
     )
 

@@ -175,6 +175,22 @@
   ul.mtopics-flat { padding-left: 0; }
   ul.mtopics-flat .mtopic { padding: 0.7rem 0; border-bottom: 1px solid var(--rule); }
   .mempty { color: var(--muted); padding: 2rem 0; text-align: center; }
+  .marchived-note { color: var(--ink-soft); font-size: 0.84rem; margin: 1.2rem 0 0; }
+  .marchived-note a { color: var(--ink); border-bottom: 1px dotted var(--rule-strong); text-decoration: none; }
+  .marchived-note a:hover { color: var(--accent); border-color: var(--accent); }
+  /* Link-only (older, not fetched) rows in search results: a lesser kind than
+     indexed meetings, so smaller, softer type. */
+  .mres-archived { padding: 0.5rem 0; }
+  .mres-archived .mres-head { margin-bottom: 0; }
+  .mres-archived .mtg-date, .mres-archived .mtg-title { color: var(--ink-soft); }
+  .mres-archived .mtg-title { font-size: 0.9rem; }
+  .mres-sub {
+    margin: 0.1rem 0 0;
+    font-size: 0.78rem;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+  }
+  .mres-sub mark, .mres-archived .mtg-title mark { background: none; color: var(--ink); font-weight: 700; border-bottom: 2px solid var(--accent-soft); }
 
   @media (max-width: 900px) {
     .msearch-hint { display: none; }
@@ -184,7 +200,7 @@
     .mtg-count { text-align: left; }
     ul.mtopics { padding-left: 1.2rem; }
   }
-  @media (max-width: 640px) {
+  @media (max-width: 900px) {
     .mres-head .mtg-link { margin-left: 0; }
   }
   @media (max-height: 500px) {
@@ -208,8 +224,8 @@
   <section class="summary" aria-label="Minutes at a glance">
     <div class="stat">
       <div class="stat-num">{{ stats.meetings }}</div>
-      <div class="stat-label">Meetings</div>
-      <div class="stat-extra">{% if stats.latest %}{{ stats.first_year }} – {{ stats.latest.year }}{% else %}—{% endif %}</div>
+      <div class="stat-label">Meetings · {{ window_label }}</div>
+      <div class="stat-extra">{% if stats.archived %}+ {{ stats.archived }} older, link only (since {{ stats.archived_first_year }}){% else %}no older minutes found yet{% endif %}</div>
     </div>
     <div class="stat">
       <div class="stat-num">{{ stats.topics }}</div>
@@ -264,7 +280,7 @@
 
   <div id="mbrowse">
     <div class="section-head">
-      <span class="section-label">— Meetings, newest first</span>
+      <span class="section-label">— Meetings, {{ window_label }}</span>
       <span class="section-rule"></span>
       <span class="section-meta">click a meeting to list its topics · § opens that topic in the minutes</span>
     </div>
@@ -286,12 +302,17 @@
       {% endif %}
     </details>
     {% else %}
-    <p class="mempty">No minutes indexed yet.</p>
+    <p class="mempty">No minutes in the {{ window_label }} yet.</p>
     {% endfor %}
+    {% if stats.archived %}
+    {# Older minutes are not fetched, so they have no topics to expand: they are
+       found through search (by date or mail subject) as plain links. #}
+    <p class="marchived-note">{{ stats.archived }} older minutes, back to {{ stats.archived_first_year }}, are not indexed: search finds them by date, group, or the subject of the mail that announced them (try <a href="#year={{ stats.archived_first_year }}" target="_self">{{ stats.archived_first_year }}</a> or “TPAC”), and links to each page.</p>
+    {% endif %}
   </div>
 
   <footer>
-    <p>An index of the Media WG's public meeting minutes on <a href="https://www.w3.org/">w3.org</a>, found through the <a href="https://lists.w3.org/Archives/Public/public-media-wg/">public-media-wg</a> mailing list, the agendas in <a href="https://github.com/w3c/media-wg/tree/main/meetings">w3c/media-wg</a>, and recent dates. Each topic links to its section of the minutes. Topics are tagged with a spec when the topic title names it or links to its repository, or else when the meeting title names it.</p>
+    <p>An index of the Media WG's public meeting minutes on <a href="https://www.w3.org/">w3.org</a>, found through the <a href="https://lists.w3.org/Archives/Public/public-media-wg/">public-media-wg</a> mailing list, the agendas in <a href="https://github.com/w3c/media-wg/tree/main/meetings">w3c/media-wg</a>, and recent dates. The {{ window_label }} are indexed in full and each topic links to its section of the minutes; older minutes are listed as links only. Topics are tagged with a spec when the topic title names it or links to its repository, or else when the meeting title names it.</p>
     <p>Source &amp; commit history: <a href="https://github.com/alastor0325/mediawg-dashboard">github.com/alastor0325/mediawg-dashboard</a>.</p>
   </footer>
 

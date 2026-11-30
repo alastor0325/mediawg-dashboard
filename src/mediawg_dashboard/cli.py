@@ -40,7 +40,14 @@ from mediawg_dashboard.model import (
     SpecStatus,
 )
 from mediawg_dashboard.laststate import load_last_good, save_last_good
-from mediawg_dashboard.minutes import Meeting, build_index, spec_minutes_summaries, tag_meeting
+from mediawg_dashboard.minutes import (
+    ArchivedMinutes,
+    Meeting,
+    build_index,
+    spec_minutes_summaries,
+    split_by_window,
+    tag_meeting,
+)
 from mediawg_dashboard.render import minutes_data_js, render_index, render_minutes
 from mediawg_dashboard.snapshots import read_history, record_snapshot, write_history
 
@@ -133,16 +140,19 @@ def _fetch_registry(meta: RegistryMeta, client: httpx.Client) -> tuple[Registry,
     return build_registry(meta, status, hz.reviews, hz.urls), failed
 
 
-def _refresh_minutes(client: httpx.Client, metas: list[SpecMeta], today) -> list[Meeting]:
-    """Update the minutes cache and return every known meeting, tagged with
-    specs. Any failure falls back to the cached meetings, so an outage never
-    empties the index. Tagging runs here, every run, on cached pages too, so a
-    change to the aliases in config applies to the whole history."""
+def _refresh_minutes(
+    client: httpx.Client, metas: list[SpecMeta], today
+) -> tuple[list[Meeting], list[ArchivedMinutes]]:
+    """Update the minutes cache; return (indexed meetings tagged with specs,
+    link-only older minutes). Any failure falls back to the cache, so an outage
+    never empties the index. Tagging runs every run, on cached pages too, so a
+    change to the aliases in config applies at once."""
     cache = load_cache(MINUTES_CACHE_PATH)
     agendas = _safe("minutes-agendas", lambda: fetch_agenda_names(client), [])
-    _safe("minutes", lambda: refresh_minutes(PoliteGetter(client), agendas, cache, today), None)
+    _safe("minutes", lambda: refresh_minutes(PoliteGetter(), agendas, cache, today), None)
     save_cache(MINUTES_CACHE_PATH, cache)
-    return [tag_meeting(m, metas) for m in cache.meetings.values()]
+    indexed, archived = split_by_window(cache, today)
+    return [tag_meeting(m, metas) for m in indexed], archived
 
 
 def cmd_refresh() -> int:
@@ -176,8 +186,9 @@ def cmd_refresh() -> int:
 
         t0 = time.time()
         print("  fetching minutes…", end="", flush=True, file=sys.stderr)
-        meetings = _refresh_minutes(client, metas, now.date())
-        print(f" {time.time()-t0:.1f}s ({len(meetings)} meetings)", file=sys.stderr)
+        meetings, archived = _refresh_minutes(client, metas, now.date())
+        print(f" {time.time()-t0:.1f}s ({len(meetings)} indexed, {len(archived)} link-only)",
+              file=sys.stderr)
 
     # Persist the merged (best-known) state for the next run's fallback.
     save_last_good(LAST_GOOD_PATH, specs, registries)
@@ -189,18 +200,20 @@ def cmd_refresh() -> int:
     record_snapshot(history, now.date().isoformat(), ok_counts)
     write_history(HISTORY_PATH, history)
 
-    # No meetings at all = the index is unavailable: panels show "—", not "none".
-    minutes_by_spec = spec_minutes_summaries(meetings) if meetings else None
+    # Nothing known at all = the index is unavailable: panels show "—", not "none".
+    minutes_by_spec = spec_minutes_summaries(meetings) if meetings or archived else None
     html = render_index(specs, now, registries=registries, minutes=minutes_by_spec)
     OUTPUT_PATH.parent.mkdir(parents=True, exist_ok=True)
     OUTPUT_PATH.write_text(html)
-    minutes_index = build_index(meetings, metas)
-    (OUTPUT_PATH.parent / "minutes.html").write_text(render_minutes(minutes_index, meetings, now))
+    minutes_index = build_index(meetings, metas, archived)
+    (OUTPUT_PATH.parent / "minutes.html").write_text(
+        render_minutes(minutes_index, meetings, now, archived)
+    )
     (OUTPUT_PATH.parent / "minutes-data.js").write_text(minutes_data_js(minutes_index))
     static_copied = copy_static(STATIC_DIR, OUTPUT_PATH.parent)
     print(
         f"wrote {OUTPUT_PATH} + minutes.html ({len(specs)} specs, {len(registries)} registries, "
-        f"{len(meetings)} meetings, {len(static_copied)} static files)"
+        f"{len(meetings)} + {len(archived)} meetings, {len(static_copied)} static files)"
     )
     return 0
 

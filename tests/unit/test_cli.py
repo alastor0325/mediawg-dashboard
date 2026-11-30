@@ -51,10 +51,13 @@ def test_refresh_minutes_falls_back_to_cache_on_failure(tmp_path, monkeypatch):
     from mediawg_dashboard.model import SpecMeta
 
     path = tmp_path / "minutes_cache.json"
-    url = "https://www.w3.org/2025/03/11-mediawg-minutes.html"
-    save_cache(path, MinutesCache(meetings={url: Meeting(
-        url=url, date=date(2025, 3, 11), title="Media WG",
-        topics=[Topic(id="a", title="EME keys")])}))
+    url = "https://www.w3.org/2026/11/12-mediawg-minutes.html"
+    aged = "https://www.w3.org/2025/03/11-mediawg-minutes.html"
+    save_cache(path, MinutesCache(meetings={
+        url: Meeting(url=url, date=date(2026, 11, 12), title="Media WG",
+                     topics=[Topic(id="a", title="EME keys")]),
+        aged: Meeting(url=aged, date=date(2025, 3, 11), title="Media WG call"),
+    }))
     monkeypatch.setattr(cli, "MINUTES_CACHE_PATH", path)
     monkeypatch.setattr(cli, "fetch_agenda_names", lambda c: [])
 
@@ -64,6 +67,7 @@ def test_refresh_minutes_falls_back_to_cache_on_failure(tmp_path, monkeypatch):
     monkeypatch.setattr(cli, "refresh_minutes", boom)
     metas = [SpecMeta(shortname="encrypted-media", title="Encrypted Media Extensions",
                       repo="w3c/encrypted-media", w3c_shortname="x", aliases=["EME"])]
-    meetings = cli._refresh_minutes(None, metas, date(2026, 11, 30))
+    meetings, archived = cli._refresh_minutes(None, metas, date(2026, 11, 30))
     assert [m.url for m in meetings] == [url]
     assert meetings[0].topics[0].specs == ["encrypted-media"]  # re-tagged from cache
+    assert [a.url for a in archived] == [aged]  # aged out of the window: link-only

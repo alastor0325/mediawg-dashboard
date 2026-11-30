@@ -113,7 +113,17 @@ colour-blindness and greyscale.
   title moves to its own line and at ≤420px the count moves to a third line
   (never hidden). The caret brightens to `--accent` on hover/focus, like the
   ledger rows.
-- No attendee names anywhere on the page.
+- No attendee lists and no speaker labels (the `Name:` before each line). Names
+  said inside the discussion stay: they are part of what the minutes record.
+- **Indexed vs link-only.** The browse list shows only the indexed window (last
+  6 months), each meeting expandable. Older minutes appear only in search
+  results, under one "— Older minutes · link only" section head, after the
+  indexed results. Each row is date · neutral title from the URL ("Media WG
+  minutes", "webrtc minutes") · `minutes ↗`, with the announcing mail's subject
+  on a muted second line ("announced: …"). Rows are never expandable (their
+  topics were never fetched) and use smaller, softer type than indexed
+  meetings. The mail subject is never the title: one mail often announces
+  several days or groups, so its date and group can be wrong for the page.
 
 ## Responsive layout
 
