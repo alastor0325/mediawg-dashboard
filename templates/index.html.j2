@@ -60,191 +60,12 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>MediaWG · Ledger</title>
-<!-- Every link points to an external source (GitHub, W3C, wpt.fyi, MDN) — open
-     them in a new tab so the dashboard stays put. -->
-<base target="_blank">
-<link rel="icon" type="image/svg+xml" href="favicon.svg">
-
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT@9..144,400,50;9..144,500,50;9..144,700,30;9..144,900,0&family=Plus+Jakarta+Sans:wght@200..800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-
+{% set page_title = "Ledger" %}
+{% include "_head.html.j2" %}
 <style>
-  :root {
-    color-scheme: light dark;
-    --paper:        #f8f5ec;
-    --paper-warm:   #f1ece0;
-    --ink:          #14130e;
-    --ink-soft:     #2a261e;
-    --muted:        #5a5650;
-    --rule:         #d0c9b6;
-    --rule-strong:  #a89f8a;
-    --accent:       #a83a08;
-    --accent-soft:  #c46436;
-    --signal-green: #3e5e1e;
-    --signal-blue:  #2e4d7e;
-    --signal-amber: #7a5400;
-    --signal-rose:  #8a1f30;
-    --signal-mute:  #6a655c;
-    --grain-light:  rgba(20,19,14,0.010);
-  }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --paper:        #0e0d0a;
-      --paper-warm:   #15140f;
-      --ink:          #f1ecdf;
-      --ink-soft:     #d6d0bc;
-      --muted:        #9c9686;
-      --rule:         #2e2b25;
-      --rule-strong:  #4a463c;
-      --accent:       #e88044;
-      --accent-soft:  #b86840;
-      --signal-green: #a2b878;
-      --signal-blue:  #88aedd;
-      --signal-amber: #e0b864;
-      --signal-rose:  #dc8898;
-      --signal-mute:  #807a6c;
-      --grain-light:  rgba(241,236,223,0.015);
-    }
-  }
+{% include "_base.css.j2" %}
 
-  * { box-sizing: border-box; }
-  html, body { margin: 0; padding: 0; }
-
-  body {
-    background: var(--paper);
-    background-image:
-      radial-gradient(var(--grain-light) 1px, transparent 1px),
-      radial-gradient(var(--grain-light) 1px, transparent 1px);
-    background-size: 4px 4px, 7px 7px;
-    background-position: 0 0, 1px 2px;
-    color: var(--ink);
-    font-family: "Plus Jakarta Sans", system-ui, sans-serif;
-    font-size: 15px;
-    font-weight: 450;
-    line-height: 1.55;
-    -webkit-font-smoothing: antialiased;
-    text-rendering: optimizeLegibility;
-  }
-
-  .frame {
-    max-width: 1240px;
-    margin: 0 auto;
-    padding: 3rem 2rem 4rem;
-  }
-
-  /* ============ Masthead ============ */
-  .masthead {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    align-items: end;
-    gap: 1rem;
-    padding-bottom: 1.25rem;
-    border-bottom: 1px solid var(--rule-strong);
-    margin-bottom: 0;
-    position: relative;
-  }
-  .masthead::after {
-    content: "";
-    position: absolute;
-    left: 0; right: 0; bottom: -4px;
-    height: 1px;
-    background: var(--rule-strong);
-  }
-
-  .wordmark {
-    font-family: "IBM Plex Mono", monospace;
-    font-size: 0.73rem;
-    font-weight: 600;
-    letter-spacing: 0.22em;
-    text-transform: uppercase;
-    color: var(--ink-soft);
-    margin-bottom: 0.4rem;
-  }
-  .wordmark .accent { color: var(--accent); }
-  .wordmark a { color: inherit; text-decoration: none; border-bottom: 1px dotted var(--rule-strong); }
-  .wordmark a:hover { color: var(--accent); border-color: var(--accent); }
-
-  h1.title {
-    font-family: "Fraunces", Georgia, serif;
-    font-variation-settings: "opsz" 144, "SOFT" 30;
-    font-weight: 700;
-    font-size: clamp(2.8rem, 6vw, 4.4rem);
-    line-height: 0.9;
-    letter-spacing: -0.02em;
-    color: var(--ink);
-    margin: 0;
-  }
-  h1.title em {
-    font-style: italic;
-    font-variation-settings: "opsz" 144, "SOFT" 50;
-    color: var(--accent);
-  }
-
-  .colophon {
-    font-family: "IBM Plex Mono", monospace;
-    font-size: 0.74rem;
-    font-weight: 500;
-    text-align: right;
-    color: var(--ink-soft);
-    line-height: 1.65;
-  }
-  .colophon .label {
-    text-transform: uppercase;
-    letter-spacing: 0.15em;
-    color: var(--muted);
-    font-weight: 600;
-    display: block;
-    margin-bottom: 0.2rem;
-  }
-  .colophon .ts {
-    font-size: 0.88rem;
-    color: var(--ink);
-    font-weight: 600;
-  }
-
-  /* ============ Summary strip ============ */
-  .summary {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    margin-top: 2.25rem;
-    border-bottom: 1px solid var(--rule);
-  }
-  .stat {
-    padding: 1.1rem 0 1.2rem;
-    border-right: 1px solid var(--rule);
-    padding-right: 1.5rem;
-  }
-  .stat:last-child { border-right: none; }
-  .stat + .stat { padding-left: 1.5rem; }
-  .stat-num {
-    font-family: "Fraunces", Georgia, serif;
-    font-variation-settings: "opsz" 96, "SOFT" 30;
-    font-size: 2.4rem;
-    font-weight: 600;
-    line-height: 1;
-    letter-spacing: -0.02em;
-    color: var(--ink);
-  }
-  .stat-label {
-    font-family: "IBM Plex Mono", monospace;
-    font-size: 0.72rem;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.13em;
-    color: var(--ink-soft);
-    margin-top: 0.55rem;
-  }
-  .stat-extra {
-    font-family: "IBM Plex Mono", monospace;
-    font-size: 0.74rem;
-    font-weight: 500;
-    color: var(--ink);
-    margin-top: 0.35rem;
-  }
+  /* Status-only: stage pips in the summary strip + the footer stage legend. */
   .stat-extra .pip {
     display: inline-block;
     width: 6px; height: 6px;
@@ -263,28 +84,27 @@
   .stat-extra .stage-ED .pip { background: var(--signal-mute); }
   .stat-extra .stage-Discontinued .pip { background: var(--signal-rose); }
 
-  /* ============ Section head ============ */
-  .section-head {
+  footer .legend {
     display: flex;
+    gap: 1.5rem;
+    flex-wrap: wrap;
+    margin-top: 0.8rem;
+  }
+  footer .legend .item {
+    display: inline-flex;
     align-items: center;
-    gap: 1rem;
-    margin: 2.5rem 0 1rem;
+    gap: 0.4rem;
   }
-  .section-label {
-    font-family: "IBM Plex Mono", monospace;
-    font-size: 0.72rem;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.18em;
-    color: var(--ink-soft);
-    white-space: nowrap;
+  footer .legend .pip {
+    display: inline-block;
+    width: 7px; height: 7px;
+    border-radius: 50%;
   }
-  .section-rule { flex: 1; height: 1px; background: var(--rule); }
-  .section-meta {
-    font-family: "IBM Plex Mono", monospace;
-    font-size: 0.7rem;
-    color: var(--muted);
-  }
+  .pip.green { background: var(--signal-green); }
+  .pip.blue { background: var(--signal-blue); }
+  .pip.amber { background: var(--signal-amber); }
+  .pip.mute { background: var(--signal-mute); }
+  .pip.rose { background: var(--signal-rose); }
 
   /* ============ The Ledger Table ============ */
   table.ledger {
@@ -690,7 +510,7 @@
      (reads cleanly both in the 3-up wide view and stacked narrow view). */
   dl.panel-kv {
     display: grid;
-    grid-template-columns: max-content 1fr;
+    grid-template-columns: max-content minmax(0, 1fr);
     column-gap: 1rem;
     row-gap: 0.32rem;
     margin: 0 0 0.5rem;
@@ -703,6 +523,8 @@
   }
   .panel-kv dd {
     margin: 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
     font-size: 0.82rem;
     color: var(--ink);
     font-variant-numeric: tabular-nums;
@@ -900,46 +722,10 @@
   }
   {% endfor %}
 
-  /* Footer */
-  footer {
-    margin-top: 3.5rem;
-    padding-top: 1.5rem;
-    border-top: 1px solid var(--rule);
-    font-family: "IBM Plex Mono", monospace;
-    font-size: 0.72rem;
-    color: var(--muted);
-    line-height: 1.7;
-  }
-  footer p { margin: 0 0 0.3rem; }
-  footer a { color: var(--ink-soft); border-bottom: 1px dotted var(--rule-strong); text-decoration: none; }
-  footer a:hover { color: var(--accent); border-color: var(--accent); }
-  footer .legend {
-    display: flex;
-    gap: 1.5rem;
-    flex-wrap: wrap;
-    margin-top: 0.8rem;
-  }
-  footer .legend .item {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4rem;
-  }
-  footer .legend .pip {
-    display: inline-block;
-    width: 7px; height: 7px;
-    border-radius: 50%;
-  }
-  .pip.green { background: var(--signal-green); }
-  .pip.blue { background: var(--signal-blue); }
-  .pip.amber { background: var(--signal-amber); }
-  .pip.mute { background: var(--signal-mute); }
-  .pip.rose { background: var(--signal-rose); }
-
   /* ============ Responsive ============ */
 
   /* Tier: laptop / small desktop — tighten paddings */
   @media (max-width: 1100px) {
-    .frame { padding: 2.5rem 1.5rem 3rem; }
     table.ledger { font-size: 0.88rem; }
     .ledger thead th, .ledger tbody td { padding-left: 0.6rem; padding-right: 0.6rem; }
     .spec-title { font-size: 1.1rem; }
@@ -949,20 +735,6 @@
   /* Tier: tablet portrait & phone — the ledger doesn't fit; stack
      rows as labeled cards. Summary collapses to 2 cols. */
   @media (max-width: 900px) {
-    .frame { padding: 2rem 1.25rem 2.5rem; }
-    .summary { grid-template-columns: repeat(2, 1fr); }
-    .stat {
-      border-right: none;
-      border-bottom: 1px dotted var(--rule);
-      padding: 0.9rem 1rem;
-    }
-    .stat + .stat { padding-left: 1rem; }
-    .stat:nth-child(odd) { border-right: 1px dotted var(--rule); }
-    .stat:nth-last-child(-n+2) { border-bottom: none; }
-    .stat-num { font-size: 2rem; }
-    .section-head { flex-wrap: wrap; gap: 0.5rem; }
-    .section-meta { font-size: 0.66rem; }
-
     /* Table → card layout. The table itself must go block+full-width, else it
        shrinks to content and the card grid's 1fr title column collapses to 0. */
     table.ledger { display: block; width: 100%; border-collapse: separate; table-layout: auto; }
@@ -1040,13 +812,6 @@
 
   /* Tier: phone — tighter paddings + smaller type for narrow viewports */
   @media (max-width: 640px) {
-    .frame { padding: 1.5rem 1rem 2rem; }
-    .masthead {
-      grid-template-columns: 1fr;
-      align-items: start;
-    }
-    .colophon { text-align: left; margin-top: 0.5rem; }
-    h1.title { font-size: clamp(2.2rem, 11vw, 3.2rem); }
     .ledger tbody tr.spec-row { padding: 1.1rem 0; gap: 0.5rem 0.75rem; }
     .ledger tbody tr.spec-row > td { font-size: 0.88rem; }
     .ledger tbody tr.spec-row td:nth-child(n+4)::before { font-size: 0.7rem; letter-spacing: 0.13em; }
@@ -1055,43 +820,18 @@
     .stage { font-size: 0.78rem; }
   }
 
-  /* Tier: very narrow — collapse summary to single column */
-  @media (max-width: 420px) {
-    .summary { grid-template-columns: 1fr; }
-    .stat { border-right: none !important; }
-    .stat:not(:last-child) { border-bottom: 1px dotted var(--rule); }
-    .stat:last-child { border-bottom: none; }
-  }
-
-  /* Short viewport — compress masthead for landscape phones / split panes */
-  @media (max-height: 500px) {
-    .frame { padding-top: 1.5rem; padding-bottom: 1.5rem; }
-    h1.title { font-size: clamp(1.8rem, 4vw, 2.6rem); }
-    .stat-num { font-size: 1.6rem; }
-    .summary .stat { padding: 0.6rem 1rem; }
-  }
-
   /* Reduced motion — disable row-entry animation */
   @media (prefers-reduced-motion: reduce) {
     .ledger tbody tr { animation: none !important; }
-    * { transition: none !important; }
   }
 </style>
 </head>
 <body>
 <div class="frame">
 
-  <header class="masthead">
-    <div>
-      <div class="wordmark"><a href="https://www.w3.org/media-wg/" title="W3C Media Working Group home">W3C Media Working Group</a> · <span class="accent">Ledger</span></div>
-      <h1 class="title">Media<em>WG</em></h1>
-    </div>
-    <div class="colophon">
-      <span class="label">Last refreshed</span>
-      <span class="ts">{{ refreshed_iso }}</span>
-      <span style="display:block; margin-top:0.4rem;">№ {{ summary.total_specs }} specifications · daily</span>
-    </div>
-  </header>
+{% set active_tab = 'status' %}
+{% set colophon_line = '№ ' ~ summary.total_specs ~ ' specifications · daily' %}
+{% include "_masthead.html.j2" %}
 
   <section class="summary" aria-label="At-a-glance summary">
     <div class="stat">
@@ -1232,6 +972,10 @@
               <dt>Open issues</dt><dd>{% if spec.stats.open_issues_count is not none %}<a href="https://github.com/{{ spec.meta.repo }}/issues">{{ spec.stats.open_issues_count }}</a>{% else %}<span class="dash">—</span>{% endif %}</dd>
               <dt>Open PRs</dt><dd>{% if spec.stats.open_prs_count is not none %}<a href="https://github.com/{{ spec.meta.repo }}/pulls">{{ spec.stats.open_prs_count }}</a>{% else %}<span class="dash">—</span>{% endif %}</dd>
               <dt title="age of the longest-open issue">Oldest open</dt><dd>{% if spec.stats.oldest_open_issue_age_days is not none %}<a href="https://github.com/{{ spec.meta.repo }}/issues?q=is%3Aissue+is%3Aopen+sort%3Acreated-asc">{{ row.oldest_open_label }}</a>{% else %}<span class="dash">—</span>{% endif %}</dd>
+              {# Most recent minutes topic tagged with this spec. None = the
+                 minutes index is unavailable ("—"); absent = none found. #}
+              {% set mm = minutes.get(spec.meta.shortname) if minutes is not none else none %}
+              <dt title="most recent meeting-minutes topic about this spec">Last in minutes</dt><dd>{% if minutes is none %}<span class="dash">—</span>{% elif mm %}<a href="{{ mm.latest_url }}">{{ mm.latest_date | meeting_date }} · {{ mm.latest_title }}</a>{% if mm.latest_more %} <span class="kv-note">+{{ mm.latest_more }} more that day</span>{% endif %} · <a href="minutes.html#spec={{ spec.meta.shortname }}" target="_self" title="every minutes topic tagged with this spec">all {{ mm.total }} →</a>{% else %}<span class="kv-note">none in the indexed minutes</span>{% endif %}</dd>
               <dt title="commits per month, last 6 months">Commits</dt><dd>{% if row.commit_spark %}<a class="spark" href="https://github.com/{{ spec.meta.repo }}/commits" title="{{ row.commit_total }} commits in the last 6 months">{% for label, count, pct in row.commit_spark %}<span class="spark-bar" style="height:{{ pct }}%" title="{{ label }}: {{ count }}"></span>{% endfor %}</a><span class="spark-cap">{{ row.commit_total }} in 6mo</span>{% else %}—{% endif %}</dd>
             </dl>
           </div>

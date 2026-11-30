@@ -18,6 +18,13 @@ from mediawg_dashboard.fetch.github import (
     fetch_review_comments,
     fetch_updated_issues,
 )
+from mediawg_dashboard.fetch.minutes import (
+    PoliteGetter,
+    fetch_agenda_names,
+    load_cache,
+    refresh_minutes,
+    save_cache,
+)
 from mediawg_dashboard.fetch.horizontal import HorizontalResult, fetch_horizontal_reviews
 from mediawg_dashboard.fetch.support import fetch_support
 from mediawg_dashboard.fetch.w3c import fetch_registry_status, fetch_spec_status
@@ -33,7 +40,8 @@ from mediawg_dashboard.model import (
     SpecStatus,
 )
 from mediawg_dashboard.laststate import load_last_good, save_last_good
-from mediawg_dashboard.render import render_index
+from mediawg_dashboard.minutes import Meeting, build_index, spec_minutes_summaries, tag_meeting
+from mediawg_dashboard.render import minutes_data_js, render_index, render_minutes
 from mediawg_dashboard.snapshots import read_history, record_snapshot, write_history
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
@@ -42,6 +50,7 @@ STATIC_DIR = REPO_ROOT / "static"
 OUTPUT_PATH = REPO_ROOT / "output" / "index.html"
 HISTORY_PATH = REPO_ROOT / "data" / "history.json"
 LAST_GOOD_PATH = REPO_ROOT / "data" / "last_good.json"
+MINUTES_CACHE_PATH = REPO_ROOT / "data" / "minutes_cache.json"
 
 T = TypeVar("T")
 
@@ -124,6 +133,18 @@ def _fetch_registry(meta: RegistryMeta, client: httpx.Client) -> tuple[Registry,
     return build_registry(meta, status, hz.reviews, hz.urls), failed
 
 
+def _refresh_minutes(client: httpx.Client, metas: list[SpecMeta], today) -> list[Meeting]:
+    """Update the minutes cache and return every known meeting, tagged with
+    specs. Any failure falls back to the cached meetings, so an outage never
+    empties the index. Tagging runs here, every run, on cached pages too, so a
+    change to the aliases in config applies to the whole history."""
+    cache = load_cache(MINUTES_CACHE_PATH)
+    agendas = _safe("minutes-agendas", lambda: fetch_agenda_names(client), [])
+    _safe("minutes", lambda: refresh_minutes(PoliteGetter(client), agendas, cache, today), None)
+    save_cache(MINUTES_CACHE_PATH, cache)
+    return [tag_meeting(m, metas) for m in cache.meetings.values()]
+
+
 def cmd_refresh() -> int:
     metas = load_specs(CONFIG_PATH)
     registry_metas = load_registries(CONFIG_PATH)
@@ -153,6 +174,11 @@ def cmd_refresh() -> int:
             registries.append(merge_registry(fresh_reg, prev_registries.get(rmeta.shortname), failed))
             print(f" {time.time()-t0:.1f}s", file=sys.stderr)
 
+        t0 = time.time()
+        print("  fetching minutes…", end="", flush=True, file=sys.stderr)
+        meetings = _refresh_minutes(client, metas, now.date())
+        print(f" {time.time()-t0:.1f}s ({len(meetings)} meetings)", file=sys.stderr)
+
     # Persist the merged (best-known) state for the next run's fallback.
     save_last_good(LAST_GOOD_PATH, specs, registries)
 
@@ -163,13 +189,18 @@ def cmd_refresh() -> int:
     record_snapshot(history, now.date().isoformat(), ok_counts)
     write_history(HISTORY_PATH, history)
 
-    html = render_index(specs, now, registries=registries)
+    # No meetings at all = the index is unavailable: panels show "—", not "none".
+    minutes_by_spec = spec_minutes_summaries(meetings) if meetings else None
+    html = render_index(specs, now, registries=registries, minutes=minutes_by_spec)
     OUTPUT_PATH.parent.mkdir(parents=True, exist_ok=True)
     OUTPUT_PATH.write_text(html)
+    minutes_index = build_index(meetings, metas)
+    (OUTPUT_PATH.parent / "minutes.html").write_text(render_minutes(minutes_index, meetings, now))
+    (OUTPUT_PATH.parent / "minutes-data.js").write_text(minutes_data_js(minutes_index))
     static_copied = copy_static(STATIC_DIR, OUTPUT_PATH.parent)
     print(
-        f"wrote {OUTPUT_PATH} ({len(specs)} specs, {len(registries)} registries, "
-        f"{len(static_copied)} static files)"
+        f"wrote {OUTPUT_PATH} + minutes.html ({len(specs)} specs, {len(registries)} registries, "
+        f"{len(meetings)} meetings, {len(static_copied)} static files)"
     )
     return 0
 

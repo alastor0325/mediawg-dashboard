@@ -654,7 +654,7 @@ def test_activity_strip_header_wraps_at_narrow_widths():
 
 def test_activity_strip_stacks_and_left_aligns_in_the_card_layout():
     html = render_index([_spec()], NOW)
-    narrow = html.split("@media (max-width: 900px)")[1]
+    narrow = "".join(html.split("@media (max-width: 900px)")[1:])
     assert ".actlist li { grid-template-columns: 1.2rem minmax(0, 1fr)" in narrow
     assert ".actstrip-more { text-align: left; }" in narrow
 

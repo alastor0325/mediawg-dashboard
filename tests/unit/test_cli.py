@@ -40,3 +40,30 @@ def test_no_args_returns_nonzero():
 
 def test_unknown_command_returns_nonzero():
     assert main(["wat"]) != 0
+
+
+def test_refresh_minutes_falls_back_to_cache_on_failure(tmp_path, monkeypatch):
+    from datetime import date
+
+    from mediawg_dashboard import cli
+    from mediawg_dashboard.fetch.minutes import save_cache
+    from mediawg_dashboard.minutes import Meeting, MinutesCache, Topic
+    from mediawg_dashboard.model import SpecMeta
+
+    path = tmp_path / "minutes_cache.json"
+    url = "https://www.w3.org/2025/03/11-mediawg-minutes.html"
+    save_cache(path, MinutesCache(meetings={url: Meeting(
+        url=url, date=date(2025, 3, 11), title="Media WG",
+        topics=[Topic(id="a", title="EME keys")])}))
+    monkeypatch.setattr(cli, "MINUTES_CACHE_PATH", path)
+    monkeypatch.setattr(cli, "fetch_agenda_names", lambda c: [])
+
+    def boom(*a, **k):
+        raise RuntimeError("w3.org down")
+
+    monkeypatch.setattr(cli, "refresh_minutes", boom)
+    metas = [SpecMeta(shortname="encrypted-media", title="Encrypted Media Extensions",
+                      repo="w3c/encrypted-media", w3c_shortname="x", aliases=["EME"])]
+    meetings = cli._refresh_minutes(None, metas, date(2026, 11, 30))
+    assert [m.url for m in meetings] == [url]
+    assert meetings[0].topics[0].specs == ["encrypted-media"]  # re-tagged from cache

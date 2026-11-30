@@ -52,3 +52,14 @@ def test_load_specs_parses_charter_and_bcd(tmp_path):
     # Absent fields default to None.
     assert specs[1].charter_target is None
     assert specs[1].bcd_path is None
+
+
+def test_load_specs_reads_aliases_and_defaults_to_empty(tmp_path):
+    p = tmp_path / "specs.yaml"
+    p.write_text(
+        "specs:\n"
+        "  - {shortname: a, title: A, repo: w3c/a, aliases: [X, Y]}\n"
+        "  - {shortname: b, title: B, repo: w3c/b}\n"
+    )
+    a, b = load_specs(p)
+    assert a.aliases == ["X", "Y"] and b.aliases == []

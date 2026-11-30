@@ -43,6 +43,36 @@ model but drops the interop/WPT/pulse axes (a registry documents values, it
 isn't shipped or tested). The two tables are fully independent — sorting one
 never reorders the other.
 
+**Minutes tab** (`minutes.html`). A second page, reached by the **Status ·
+Minutes** tabs in the masthead, indexes the WG's public meeting minutes on
+w3.org. Each agenda topic (one `<h3>` in the scribe.perl minutes) is one entry
+that deep-links to its own section of the minutes. With an empty search box the
+page lists every meeting, newest first; expand a meeting to see its topics.
+Typing searches topic titles, resolutions and the discussion text in the
+browser. Every word must match; a typo in a title word is tolerated; title and
+spec-tag matches rank above text-only matches. Filters: spec, year, resolutions
+only; sort: newest first or best match. The search state lives in the URL hash
+(`minutes.html#q=key+rotation&spec=encrypted-media`), so a search can be shared.
+Attendee lists and speaker names are not indexed.
+
+Topics are **tagged with a spec** when the topic title names it (its title or an
+`aliases` entry in `config/specs.yaml`, e.g. `EME`, `MMS`), or links into its
+repo. A topic with no tag of its own takes the specs named in the meeting title
+("Media WG meeting / Encrypted Media Extensions"). A search for a spec's name
+(e.g. "EME") also finds topics tagged with that spec. Each spec's panel on the
+Status page shows **Last in minutes**: the newest tagged topic, how many more
+topics about the spec were discussed that day, and a link to all of them on the
+Minutes tab.
+
+Minutes are found from three sources, because none is complete: "Minutes" posts
+on the public-media-wg mailing list (this also covers joint meetings hosted by
+other groups), the agenda files in `w3c/media-wg/meetings`, and a probe of the
+last 21 days (minutes are often online before anyone mails them). Parsed pages
+are cached in `data/minutes_cache.json`. Pages for meetings older than 30 days
+are treated as final and are not fetched again. The first refresh fetches the
+full history; later refreshes fetch only new and recent pages. If a fetch fails,
+the cached copy is kept.
+
 Data sources: W3C API (stage/dates, incl. registry status), GitHub API (repo
 issues → backlog/blocking, commits → activity; `issues?since` +
 `issues/comments?since` + `pulls/comments?since` → the new-activity window; the
@@ -62,7 +92,7 @@ Design notes and phase plan: `docs/expandable-view-plan.md`,
 make install       # creates .venv and installs deps via uv
 make refresh       # fetches data and renders the dashboard
 make brief         # prints the morning brief (no-op in Phase 0)
-make test          # runs unit tests
+make test          # runs unit tests (incl. the Minutes search JS, if node is installed)
 make clean         # removes generated output and caches
 ```
 
@@ -71,12 +101,15 @@ make clean         # removes generated output and caches
 ```
 src/mediawg_dashboard/   Python package
 config/specs.yaml        The 9 MediaWG specs + 6 registries tracked
-templates/               Jinja2 templates
+templates/               Jinja2 templates (index = Status, minutes = Minutes;
+                         _base.css.j2 + _masthead.html.j2 are shared)
+static/                  Copied into output/ (favicon, minutes-search.js)
 tests/unit/              Unit tests, mock all I/O
 tests/integration/       Integration tests (real I/O), if any
 output/                  Rendered HTML (gitignored)
 data/cache/              API response cache (gitignored)
 data/history.json        Daily snapshots for trend signals (gitignored)
+data/minutes_cache.json  Parsed meeting minutes + mailing-list scan state (gitignored)
 data/annotations.yaml    Optional personal layer (gitignored)
 ```
 

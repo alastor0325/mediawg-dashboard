@@ -1,0 +1,18 @@
+{# Shared masthead. Expects `active_tab` ("status" | "minutes"), `refreshed_iso`
+   and `colophon_line`. The tabs are the only same-site links: they carry
+   target="_self" to override the page's <base target="_blank">. #}
+  <header class="masthead">
+    <div>
+      <div class="wordmark"><a href="https://www.w3.org/media-wg/" title="W3C Media Working Group home">W3C Media Working Group</a> · <span class="accent">Ledger</span></div>
+      <h1 class="title">Media<em>WG</em></h1>
+      <nav class="tabs" aria-label="Pages">
+        <a href="index.html" target="_self"{% if active_tab == 'status' %} aria-current="page"{% endif %}>Status</a>
+        <a href="minutes.html" target="_self"{% if active_tab == 'minutes' %} aria-current="page"{% endif %}>Minutes</a>
+      </nav>
+    </div>
+    <div class="colophon">
+      <span class="label">Last refreshed</span>
+      <span class="ts">{{ refreshed_iso }}</span>
+      <span style="display:block; margin-top:0.4rem;">{{ colophon_line }}</span>
+    </div>
+  </header>

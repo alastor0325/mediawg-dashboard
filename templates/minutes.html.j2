@@ -1,0 +1,302 @@
+{# One topic line: § title (deep link) · spec tags · resolution mark · linked
+   refs. Renders the same index dicts minutes-search.js reads; topicNode()
+   there builds the same markup for search results — keep the two in step. #}
+{% macro topic_line(meeting, t) %}
+<li class="mtopic">
+  <div class="mtopic-head">
+    <span class="mtopic-mark" aria-hidden="true">§</span><a class="mtopic-title" href="{{ meeting.url }}#{{ t.id }}">{{ t.title }}</a>
+    {% for sn in t.specs %}<span class="spec-tag">{{ labels.get(sn, sn) }}</span>{% endfor %}
+    {% if t.resolutions %}<span class="mtopic-res" title="{{ t.resolutions | join(' · ') }}">resolved</span>{% endif %}
+    {% for link in t.links[:3] %}<a class="mtopic-issue" href="{{ link.url }}">{{ link.label }}</a>{% endfor %}
+  </div>
+</li>
+{% endmacro %}
+<!doctype html>
+<html lang="en">
+<head>
+{% set page_title = "Minutes" %}
+{% include "_head.html.j2" %}
+<style>
+{% include "_base.css.j2" %}
+
+  /* ============ Search controls ============ */
+  .msearch { margin-top: 2rem; }
+  .msearch-box {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    border: 1px solid var(--rule-strong);
+    background: var(--paper-warm);
+    padding: 0.55rem 0.8rem;
+  }
+  .msearch-box:focus-within { border-color: var(--accent); }
+  /* Native controls default to system blue, which reads as the CR-stage blue.
+     They are interactive, so they take the accent; the clear button is grey. */
+  .msearch-box input, .msearch-filters input[type="checkbox"] { accent-color: var(--accent); }
+  .msearch-box input::-webkit-search-cancel-button { filter: grayscale(1); opacity: 0.6; cursor: pointer; }
+  .mtopic-res {
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 0.66rem;
+    color: var(--muted);
+    font-style: italic;
+  }
+  .msearch-box input {
+    flex: 1;
+    min-width: 0;
+    border: none;
+    background: transparent;
+    color: var(--ink);
+    font: inherit;
+    font-size: 1rem;
+    outline: none;
+  }
+  .msearch-hint {
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 0.68rem;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .msearch-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem 1.4rem;
+    margin-top: 0.75rem;
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 0.74rem;
+    color: var(--ink-soft);
+  }
+  .msearch-filters label { display: inline-flex; align-items: center; gap: 0.4rem; }
+  .msearch-filters select {
+    font: inherit;
+    color: var(--ink);
+    background: var(--paper);
+    border: 1px solid var(--rule-strong);
+    padding: 0.15rem 0.3rem;
+    max-width: 100%;
+  }
+  .mstatus {
+    min-height: 1.2em;
+    margin-top: 0.9rem;
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 0.74rem;
+    color: var(--ink-soft);
+  }
+
+  /* ============ Meetings + topics ============ */
+  .mtg { border-bottom: 1px solid var(--rule); }
+  .mtg > summary {
+    display: grid;
+    grid-template-columns: 1.2rem max-content minmax(0, 1fr) auto auto;
+    align-items: baseline;
+    gap: 0.9rem;
+    padding: 0.75rem 0;
+    cursor: pointer;
+    list-style: none;
+  }
+  .mtg > summary::-webkit-details-marker { display: none; }
+  .mtg > summary:hover .mtg-title { color: var(--accent); }
+  .mtg > summary:hover .mtg-caret,
+  .mtg > summary:focus-visible .mtg-caret { color: var(--accent); }
+  .mtg > summary:focus-visible { outline: 1px dotted var(--accent); outline-offset: 2px; }
+  .mtg-caret { color: var(--muted); font-size: 0.75rem; transition: transform 120ms; }
+  .mtg[open] .mtg-caret { transform: rotate(90deg); }
+  .mtg-date {
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+  .mtg-title { color: var(--ink); overflow-wrap: anywhere; }
+  .mtg-count {
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 0.72rem;
+    color: var(--muted);
+    text-align: right;
+  }
+  .mtg-link {
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 0.72rem;
+    color: var(--ink-soft);
+    text-decoration: none;
+    border-bottom: 1px dotted var(--rule-strong);
+  }
+  .mtg-link:hover { color: var(--accent); border-color: var(--accent); }
+
+  ul.mtopics { list-style: none; margin: 0; padding: 0 0 0.9rem 2.1rem; }
+  .mtopic { padding: 0.3rem 0; }
+  .mtopic-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.55rem; }
+  .mtopic-mark { color: var(--muted); font-family: "IBM Plex Mono", monospace; font-size: 0.78rem; }
+  .mtopic-title {
+    color: var(--ink);
+    text-decoration: none;
+    border-bottom: 1px dotted var(--rule-strong);
+    overflow-wrap: anywhere;
+  }
+  .mtopic-title:hover { color: var(--accent); border-color: var(--accent); }
+  /* Spec tag + issue ref are data, not status: muted ink, no signal colour. */
+  .spec-tag {
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 0.66rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    color: var(--ink-soft);
+    border: 1px solid var(--rule-strong);
+    padding: 0 0.3rem;
+    line-height: 1.5;
+  }
+  .mtopic-issue {
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 0.7rem;
+    color: var(--muted);
+    text-decoration: none;
+  }
+  .mtopic-issue:hover { color: var(--accent); }
+  .mtopic-meta {
+    overflow-wrap: anywhere;
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 0.7rem;
+    color: var(--muted);
+    margin-bottom: 0.1rem;
+  }
+  .mtopic-snip {
+    margin: 0.2rem 0 0 1.1rem;
+    font-size: 0.84rem;
+    color: var(--ink-soft);
+    overflow-wrap: anywhere;
+  }
+  .mtopic-snip mark { background: none; color: var(--ink); font-weight: 700; border-bottom: 2px solid var(--accent-soft); }
+
+  /* Search results: grouped by meeting (newest) or a flat best-match list. */
+  .mres { border-bottom: 1px solid var(--rule); padding: 0.8rem 0 0.2rem; }
+  .mres-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.3rem 0.9rem; margin-bottom: 0.3rem; }
+  .mres-head .mtg-link { margin-left: auto; }
+  .mres ul.mtopics { padding-left: 0.4rem; }
+  ul.mtopics-flat { padding-left: 0; }
+  ul.mtopics-flat .mtopic { padding: 0.7rem 0; border-bottom: 1px solid var(--rule); }
+  .mempty { color: var(--muted); padding: 2rem 0; text-align: center; }
+
+  @media (max-width: 900px) {
+    .msearch-hint { display: none; }
+    /* Meeting row → two lines: caret + date + count, then the title. */
+    .mtg > summary { grid-template-columns: 1.2rem auto minmax(0, 1fr) auto; row-gap: 0.15rem; }
+    .mtg > summary .mtg-title { grid-column: 2 / -1; grid-row: 2; }
+    .mtg-count { text-align: left; }
+    ul.mtopics { padding-left: 1.2rem; }
+  }
+  @media (max-width: 640px) {
+    .mres-head .mtg-link { margin-left: 0; }
+  }
+  @media (max-height: 500px) {
+    .summary .stat-extra { display: none; }
+  }
+  @media (max-width: 420px) {
+    /* Count gets its own row rather than disappearing (narrow is first-class). */
+    .mtg > summary { grid-template-columns: 1.2rem minmax(0, 1fr) auto; }
+    .mtg > summary .mtg-count { grid-column: 2 / -1; grid-row: 3; }
+    .msearch-filters { flex-direction: column; }
+  }
+</style>
+</head>
+<body>
+<div class="frame">
+
+{% set active_tab = 'minutes' %}
+{% set colophon_line = '№ ' ~ stats.meetings ~ ' meetings · daily' %}
+{% include "_masthead.html.j2" %}
+
+  <section class="summary" aria-label="Minutes at a glance">
+    <div class="stat">
+      <div class="stat-num">{{ stats.meetings }}</div>
+      <div class="stat-label">Meetings</div>
+      <div class="stat-extra">{% if stats.latest %}{{ stats.first_year }} – {{ stats.latest.year }}{% else %}—{% endif %}</div>
+    </div>
+    <div class="stat">
+      <div class="stat-num">{{ stats.topics }}</div>
+      <div class="stat-label">Topics indexed</div>
+      <div class="stat-extra">{{ stats.tagged }} tagged to a spec</div>
+    </div>
+    <div class="stat">
+      <div class="stat-num">{{ stats.resolutions }}</div>
+      <div class="stat-label">Resolutions</div>
+      <div class="stat-extra">recorded in the minutes</div>
+    </div>
+    <div class="stat">
+      {# "12 Nov 2026" split: day + month large, year below. #}
+      {% set latest_label = (stats.latest | meeting_date).rsplit(' ', 1) if stats.latest else none %}
+      <div class="stat-num">{{ latest_label[0] if latest_label else '—' }}</div>
+      <div class="stat-label">Latest minutes</div>
+      <div class="stat-extra">{{ latest_label[1] if latest_label else 'none yet' }}</div>
+    </div>
+  </section>
+
+  <form class="msearch" id="msearch" role="search" target="_self">
+    <label class="msearch-box">
+      <span aria-hidden="true">⌕</span>
+      <input type="search" id="mq" name="q" placeholder="Search topics, resolutions, discussion…" autocomplete="off" aria-label="Search the minutes">
+      <span class="msearch-hint">press / to focus</span>
+    </label>
+    <div class="msearch-filters">
+      <label>Spec
+        <select id="mspec">
+          <option value="">All</option>
+          {% for s in specs %}<option value="{{ s.shortname }}">{{ s.label }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>Year
+        <select id="myear">
+          <option value="">All</option>
+          {% for y in years %}<option value="{{ y }}">{{ y }}</option>{% endfor %}
+        </select>
+      </label>
+      <label><input type="checkbox" id="mres"> Resolutions only</label>
+      <label>Sort
+        <select id="msort">
+          <option value="date">Newest first</option>
+          <option value="score">Best match</option>
+        </select>
+      </label>
+    </div>
+    <div class="mstatus" id="mstatus" aria-live="polite"></div>
+  </form>
+
+  <div id="mresults" hidden></div>
+
+  <div id="mbrowse">
+    <div class="section-head">
+      <span class="section-label">— Meetings, newest first</span>
+      <span class="section-rule"></span>
+      <span class="section-meta">click a meeting to list its topics · § opens that topic in the minutes</span>
+    </div>
+    {% for m in meetings %}
+    <details class="mtg">
+      <summary>
+        <span class="mtg-caret" aria-hidden="true">▸</span>
+        <span class="mtg-date">{{ m.date_label }}</span>
+        <span class="mtg-title">{{ m.title }}</span>
+        <span class="mtg-count">{{ m.topics | length }} topic{{ '' if m.topics | length == 1 else 's' }}{% if m.resolutions %} · {{ m.resolutions }} resolution{{ '' if m.resolutions == 1 else 's' }}{% endif %}</span>
+        <a class="mtg-link" href="{{ m.url }}" onclick="event.stopPropagation()">minutes ↗</a>
+      </summary>
+      {% if m.topics %}
+      <ul class="mtopics">
+        {% for t in m.topics %}{{ topic_line(m, t) }}{% endfor %}
+      </ul>
+      {% else %}
+      <p class="mempty">No topic headings in these minutes.</p>
+      {% endif %}
+    </details>
+    {% else %}
+    <p class="mempty">No minutes indexed yet.</p>
+    {% endfor %}
+  </div>
+
+  <footer>
+    <p>An index of the Media WG's public meeting minutes on <a href="https://www.w3.org/">w3.org</a>, found through the <a href="https://lists.w3.org/Archives/Public/public-media-wg/">public-media-wg</a> mailing list, the agendas in <a href="https://github.com/w3c/media-wg/tree/main/meetings">w3c/media-wg</a>, and recent dates. Each topic links to its section of the minutes. Topics are tagged with a spec when the topic title names it or links to its repository, or else when the meeting title names it.</p>
+    <p>Source &amp; commit history: <a href="https://github.com/alastor0325/mediawg-dashboard">github.com/alastor0325/mediawg-dashboard</a>.</p>
+  </footer>
+
+</div>
+<script src="minutes-data.js"></script>
+<script src="minutes-search.js"></script>
+</body>
+</html>

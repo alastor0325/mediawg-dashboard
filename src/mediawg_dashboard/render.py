@@ -1,3 +1,4 @@
+import json
 from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
@@ -6,6 +7,12 @@ from jinja2 import Environment, FileSystemLoader, select_autoescape
 
 from mediawg_dashboard.activity import ACTIVITY_WINDOW_DAYS
 from mediawg_dashboard.analysis import registry_view, shipping_cross_engine, spec_view
+from mediawg_dashboard.minutes import (
+    Meeting,
+    SpecMinutes,
+    format_meeting_date,
+    minutes_stats,
+)
 from mediawg_dashboard.model import (
     REGISTRY_STAGE_DESCRIPTIONS,
     STAGE_DESCRIPTIONS,
@@ -21,12 +28,18 @@ CHARTER_URL = "https://www.w3.org/2025/07/media-wg-charter.html#deliverables"
 
 
 def _env() -> Environment:
-    return Environment(
+    env = Environment(
         loader=FileSystemLoader(str(TEMPLATES_DIR)),
         autoescape=select_autoescape(["html", "j2"]),
         trim_blocks=True,
         lstrip_blocks=True,
     )
+    env.filters["meeting_date"] = format_meeting_date
+    return env
+
+
+def _refreshed_label(refreshed_at: datetime) -> str:
+    return refreshed_at.strftime("%Y-%m-%d %H:%M UTC")
 
 
 def _known_sum(values: list[int | None]) -> int | None:
@@ -59,7 +72,10 @@ def render_index(
     specs: list[Spec],
     refreshed_at: datetime | None = None,
     registries: list[Registry] | None = None,
+    minutes: dict[str, SpecMinutes] | None = None,
 ) -> str:
+    """``minutes``: per-spec "Last in minutes" summaries; None = the minutes
+    index is unavailable (panel shows "—"), {} = indexed but no topics."""
     refreshed_at = refreshed_at or datetime.now(timezone.utc)
     registries = registries or []
     rows = [spec_view(spec, refreshed_at.date()) for spec in specs]
@@ -68,7 +84,7 @@ def render_index(
     return template.render(
         rows=rows,
         registry_rows=registry_rows,
-        refreshed_iso=refreshed_at.strftime("%Y-%m-%d %H:%M UTC"),
+        refreshed_iso=_refreshed_label(refreshed_at),
         summary=summarize(specs),
         registry_summary=summarize_registries(registries),
         stage_descriptions=STAGE_DESCRIPTIONS,
@@ -76,4 +92,25 @@ def render_index(
         wpt_fyi_base=WPT_FYI_BASE,
         charter_url=CHARTER_URL,
         activity_window_days=ACTIVITY_WINDOW_DAYS,
+        minutes=minutes,
     )
+
+
+def render_minutes(index: dict, meetings: list[Meeting], refreshed_at: datetime) -> str:
+    """The Minutes tab: a server-rendered browse list (works without JS) plus the
+    search controls that minutes-search.js drives over minutes-data.js."""
+    return _env().get_template("minutes.html.j2").render(
+        meetings=index["meetings"],
+        specs=index["specs"],
+        labels={s["shortname"]: s["label"] for s in index["specs"]},
+        stats=minutes_stats(meetings),
+        years=sorted({m.date.year for m in meetings}, reverse=True),
+        refreshed_iso=_refreshed_label(refreshed_at),
+    )
+
+
+def minutes_data_js(index: dict) -> str:
+    """The search index as a script (not JSON + fetch) so the page also works
+    opened from disk. "</" is escaped so the payload can't end a script block."""
+    payload = json.dumps(index, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+    return f"window.MINUTES_INDEX = {payload};\n"

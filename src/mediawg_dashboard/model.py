@@ -45,6 +45,9 @@ class SpecMeta(BaseModel):
     hr_shortname: str | None = None  # horizontal-issue-tracker shortname (defaults to shortname)
     hr_query: str | None = None  # title to match in the request repos (defaults to title)
     published_rec: str | None = None  # ISO date of a prior REC (spec is now being revised)
+    # Other names the WG uses for the spec ("EME", "MSE"). Used to tag
+    # meeting-minutes topics that don't spell out the title.
+    aliases: list[str] = Field(default_factory=list)
 
 
 class SpecStatus(BaseModel):

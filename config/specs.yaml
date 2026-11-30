@@ -2,6 +2,11 @@
 # (a11y/i18n/privacy/security-request + w3ctag/design-reviews), matched by the
 # spec/registry TITLE. If a spec's review issues use a different title, set
 # `hr_query: "<exact title used in the request repos>"` to match them.
+#
+# `aliases`: other names the WG uses for a spec in meeting minutes ("EME",
+# "MMS"). A minutes topic is tagged with a spec when its title names the spec
+# (title or alias) or links into the spec's repo. The shortest name is the tag
+# label shown on the Minutes page.
 specs:
   - shortname: audio-session
     title: Audio Session
@@ -18,6 +23,7 @@ specs:
     tr: https://www.w3.org/TR/autoplay-detection/
     wpt_path: /autoplay-policy-detection/
     bcd_path: api.Navigator.getAutoplayPolicy
+    aliases: [Autoplay]
     hr_shortname: autoplay-detection
     charter_target: CR Q2 2026
 
@@ -28,6 +34,7 @@ specs:
     tr: https://www.w3.org/TR/encrypted-media-2/
     wpt_path: /encrypted-media/
     bcd_path: api.MediaKeys
+    aliases: [EME]
     charter_target: CR Q4 2026
     published_rec: "2017-09-18"  # 1st edition REC; now revising (2nd ed.)
 
@@ -47,6 +54,7 @@ specs:
     tr: null
     wpt_path: /media-playback-quality/
     bcd_path: api.VideoPlaybackQuality
+    aliases: [Playback Quality, VideoPlaybackQuality, getVideoPlaybackQuality]
 
   - shortname: mediasession
     title: Media Session
@@ -63,6 +71,7 @@ specs:
     tr: https://www.w3.org/TR/media-source-2/
     wpt_path: /media-source/
     bcd_path: api.MediaSource
+    aliases: [MSE, Managed Media Source, ManagedMediaSource, MMS]
     published_rec: "2016-11-17"  # 1st edition REC; now revising (2nd ed.)
     charter_target: CR Q4 2026
 
@@ -72,6 +81,7 @@ specs:
     tr: https://www.w3.org/TR/picture-in-picture/
     wpt_path: /picture-in-picture/
     bcd_path: api.PictureInPictureWindow
+    aliases: [PiP]
     charter_target: CR Q2 2026
 
   - shortname: webcodecs
@@ -80,6 +90,7 @@ specs:
     tr: https://www.w3.org/TR/webcodecs/
     wpt_path: /webcodecs/
     bcd_path: api.VideoDecoder
+    aliases: [Web Codecs]
     charter_target: CR Q1 2026
 
 # Registry-track deliverables (Process §6.5) — a separate, simpler lifecycle:

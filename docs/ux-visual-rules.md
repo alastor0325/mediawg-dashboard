@@ -91,6 +91,30 @@ colour-blindness and greyscale.
 - The registry's `/TR/` is linked **once** (the title); don't repeat it on the
   publication date or the entries header.
 
+## Minutes page
+
+- **Tabs** (`Status · Minutes`, in the masthead) are navigation, so the current
+  tab's underline uses `--accent`. They are the only same-site links and carry
+  `target="_self"` to override the page's `<base target="_blank">`. Links to
+  the Minutes tab from the Status page ("all N →") do the same.
+- **Spec tags** (`EME`, `MSE`, …), **refs** (`#571`) and the **`resolved`**
+  mark are data, not status: muted ink (tags add a hairline border), never a
+  signal colour.
+- **Refs carry no `◇`/`◆` glyph.** The minutes link issues and PRs alike and the
+  index can't tell them apart, so a glyph would mislabel PRs. A ref in the
+  topic's own spec repo reads `#N`; a ref elsewhere is spelled out
+  (`whatwg/html#5306`).
+- **Native form controls** (search clear button, checkbox) are restyled: their
+  default system blue would read as the CR-stage blue. Checkbox and caret take
+  `--accent` (interactive); the clear button is grey.
+- **Search highlights** are bold ink with an `--accent-soft` underline, not a
+  filled background, so they read the same in light and dark mode.
+- The meeting row is a grid (caret · date · title · count · link); at ≤900px the
+  title moves to its own line and at ≤420px the count moves to a third line
+  (never hidden). The caret brightens to `--accent` on hover/focus, like the
+  ledger rows.
+- No attendee names anywhere on the page.
+
 ## Responsive layout
 
 Narrow is a **first-class layout**, not a degraded one. Below 900px the ledger

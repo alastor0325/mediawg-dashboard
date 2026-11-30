@@ -1,0 +1,13 @@
+{# Shared <head> contents. Expects `page_title`. External links (GitHub, W3C,
+   wpt.fyi, MDN) open in a new tab via <base>; same-site links (the page tabs,
+   "all N →") override it with target="_self". #}
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MediaWG · {{ page_title }}</title>
+<base target="_blank">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT@9..144,400,50;9..144,500,50;9..144,700,30;9..144,900,0&family=Plus+Jakarta+Sans:wght@200..800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+

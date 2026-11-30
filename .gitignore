@@ -6,6 +6,7 @@ data/annotations.yaml
 data/cache/
 data/history.json
 data/last_good.json
+data/minutes_cache.json
 
 output/
 
