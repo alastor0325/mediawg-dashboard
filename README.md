@@ -84,6 +84,26 @@ days are final. The first refresh takes a few minutes (it reads the mailing-list
 history once); later refreshes take seconds. If a fetch fails, the cached copy
 is kept.
 
+**Spec text tab** (`spectext.html`). Paste text copied from a rendered spec to
+find the source lines it came from, for `git blame` / history. A plain search in
+the repo misses such text, because the source wraps it in markup. At refresh,
+each spec's source file (`source` / `source_branch` in `config/specs.yaml`) is
+read from GitHub at its branch head and rendered to plain text line by line:
+tags are dropped and `[=term=]`, `{{Interface/member}}`, `|var|` and `[[!REF]]`
+become the words a reader sees (plus `[$op$]`, markdown lists and `` `code` ``
+in Bikeshed sources, detected by their metadata block). In the browser the
+pasted text is matched against that rendering, ignoring case, punctuation, line
+wrapping and a step number or bullet at the start of each pasted line; the
+first 80 words of a paste are used (the status line says so when it cuts).
+Each hit shows the spec and `file:lines` (a link to those lines, pinned to the
+indexed commit), **blame** at that commit and the file's **history**, the
+rendered text with the matched words marked, and the raw source lines. With no
+exact match, the longest run of 3 or more pasted words is shown ("Closest: 12 of
+20 words in a row"). Text the build generates (section and step numbers,
+indexes, reference lists) is not in the source and can't be found. Renderings
+are cached in `data/spectext_cache.json` by commit and renderer version; a
+failed fetch keeps the last good copy.
+
 Data sources: W3C API (stage/dates, incl. registry status), GitHub API (repo
 issues → backlog/blocking, commits → activity; `issues?since` +
 `issues/comments?since` + `pulls/comments?since` → the new-activity window; the
@@ -103,7 +123,7 @@ Design notes and phase plan: `docs/expandable-view-plan.md`,
 make install       # creates .venv and installs deps via uv
 make refresh       # fetches data and renders the dashboard
 make brief         # prints the morning brief (no-op in Phase 0)
-make test          # runs unit tests (incl. the Minutes search JS, if node is installed)
+make test          # runs unit tests (incl. the pages' search JS, if node is installed)
 make clean         # removes generated output and caches
 ```
 
@@ -114,13 +134,14 @@ src/mediawg_dashboard/   Python package
 config/specs.yaml        The 9 MediaWG specs + 6 registries tracked
 templates/               Jinja2 templates (index = Status, minutes = Minutes;
                          _base.css.j2 + _masthead.html.j2 are shared)
-static/                  Copied into output/ (favicon, minutes-search.js)
+static/                  Copied into output/ (favicon, minutes/spectext search JS)
 tests/unit/              Unit tests, mock all I/O
 tests/integration/       Integration tests (real I/O), if any
 output/                  Rendered HTML (gitignored)
 data/cache/              API response cache (gitignored)
 data/history.json        Daily snapshots for trend signals (gitignored)
 data/minutes_cache.json  Parsed meeting minutes + mailing-list scan state (gitignored)
+data/spectext_cache.json Spec sources rendered per line, by commit (gitignored)
 data/annotations.yaml    Optional personal layer (gitignored)
 ```
 

@@ -1,4 +1,4 @@
-// Run by tests/unit/test_minutes_search_js.py (node --test).
+// Run by tests/unit/test_js.py (node --test).
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("node:path");

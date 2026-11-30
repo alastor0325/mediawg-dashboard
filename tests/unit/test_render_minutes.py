@@ -11,7 +11,7 @@ from mediawg_dashboard.minutes import (
     minutes_stats,
 )
 from mediawg_dashboard.model import RepoStats, Spec, SpecMeta, SpecStatus
-from mediawg_dashboard.render import minutes_data_js, render_index, render_minutes
+from mediawg_dashboard.render import data_js, render_index, render_minutes
 
 NOW = datetime(2026, 11, 30, 6, 0, tzinfo=timezone.utc)
 EME = SpecMeta(shortname="encrypted-media", title="Encrypted Media Extensions",
@@ -152,7 +152,7 @@ def test_minutes_page_browse_list_shows_only_indexed_meetings():
 
 
 def test_minutes_data_js_is_parseable_and_safe():
-    js = minutes_data_js(_index())
+    js = data_js("MINUTES_INDEX", _index())
     assert js.startswith("window.MINUTES_INDEX = ") and js.endswith(";\n")
     payload = json.loads(js[len("window.MINUTES_INDEX = "):-2])
     assert payload["meetings"][0]["date"] == "2026-11-12"

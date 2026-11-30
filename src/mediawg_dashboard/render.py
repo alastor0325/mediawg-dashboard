@@ -120,8 +120,17 @@ def render_minutes(
     )
 
 
-def minutes_data_js(index: dict) -> str:
-    """The search index as a script (not JSON + fetch) so the page also works
-    opened from disk. "</" is escaped so the payload can't end a script block."""
-    payload = json.dumps(index, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
-    return f"window.MINUTES_INDEX = {payload};\n"
+def data_js(var: str, payload: dict) -> str:
+    """A page's search index as a script that sets ``window.<var>`` (not JSON +
+    fetch, so the page also works opened from disk). "</" is escaped so the
+    payload can't end a script block."""
+    body = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+    return f"window.{var} = {body};\n"
+
+
+def render_spectext(index: dict, refreshed_at: datetime) -> str:
+    """The Spec text tab: paste rendered spec text, get its source lines."""
+    return _env().get_template("spectext.html.j2").render(
+        specs=index["specs"],
+        refreshed_iso=_refreshed_label(refreshed_at),
+    )

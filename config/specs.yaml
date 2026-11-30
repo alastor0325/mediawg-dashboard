@@ -7,6 +7,9 @@
 # "MMS"). A minutes topic is tagged with a spec when its title names the spec
 # (title or alias) or links into the spec's repo. The shortest name is the tag
 # label shown on the Minutes page.
+#
+# `source` / `source_branch`: the spec's source file in its repo (Bikeshed or
+# ReSpec) and its branch (default main), for the Spec text search page.
 specs:
   - shortname: audio-session
     title: Audio Session
@@ -14,6 +17,7 @@ specs:
     tr: https://www.w3.org/TR/audio-session/
     wpt_path: /audio-session/
     bcd_path: api.AudioSession
+    source: index.bs
     charter_target: CR Q4 2026
 
   - shortname: autoplay
@@ -23,6 +27,7 @@ specs:
     tr: https://www.w3.org/TR/autoplay-detection/
     wpt_path: /autoplay-policy-detection/
     bcd_path: api.Navigator.getAutoplayPolicy
+    source: index.bs
     aliases: [Autoplay]
     hr_shortname: autoplay-detection
     charter_target: CR Q2 2026
@@ -34,6 +39,7 @@ specs:
     tr: https://www.w3.org/TR/encrypted-media-2/
     wpt_path: /encrypted-media/
     bcd_path: api.MediaKeys
+    source: encrypted-media-respec.html
     aliases: [EME]
     charter_target: CR Q4 2026
     published_rec: "2017-09-18"  # 1st edition REC; now revising (2nd ed.)
@@ -44,6 +50,7 @@ specs:
     tr: https://www.w3.org/TR/media-capabilities/
     wpt_path: /media-capabilities/
     bcd_path: api.MediaCapabilities
+    source: index.bs
     charter_target: CR Q4 2025
 
   - shortname: media-playback-quality
@@ -54,6 +61,8 @@ specs:
     tr: null
     wpt_path: /media-playback-quality/
     bcd_path: api.VideoPlaybackQuality
+    source: index.html
+    source_branch: gh-pages
     aliases: [Playback Quality, VideoPlaybackQuality, getVideoPlaybackQuality]
 
   - shortname: mediasession
@@ -62,6 +71,7 @@ specs:
     tr: https://www.w3.org/TR/mediasession/
     wpt_path: /mediasession/
     bcd_path: api.MediaSession
+    source: index.bs
     charter_target: CR Q4 2026
 
   - shortname: media-source
@@ -71,6 +81,7 @@ specs:
     tr: https://www.w3.org/TR/media-source-2/
     wpt_path: /media-source/
     bcd_path: api.MediaSource
+    source: media-source-respec.html
     aliases: [MSE, Managed Media Source, ManagedMediaSource, MMS]
     published_rec: "2016-11-17"  # 1st edition REC; now revising (2nd ed.)
     charter_target: CR Q4 2026
@@ -81,6 +92,7 @@ specs:
     tr: https://www.w3.org/TR/picture-in-picture/
     wpt_path: /picture-in-picture/
     bcd_path: api.PictureInPictureWindow
+    source: index.bs
     aliases: [PiP]
     charter_target: CR Q2 2026
 
@@ -90,6 +102,7 @@ specs:
     tr: https://www.w3.org/TR/webcodecs/
     wpt_path: /webcodecs/
     bcd_path: api.VideoDecoder
+    source: index.src.html
     aliases: [Web Codecs]
     charter_target: CR Q1 2026
 

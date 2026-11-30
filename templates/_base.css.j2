@@ -1,5 +1,6 @@
-{# Shared by index.html.j2 and minutes.html.j2: palette, masthead, tabs,
-   summary strip, section heads, footer, and their responsive tiers. #}
+{# Shared by index.html.j2, minutes.html.j2 and spectext.html.j2: palette,
+   masthead, tabs, summary strip, section heads, footer, the search pages'
+   filter/status rows, and their responsive tiers. #}
   :root {
     color-scheme: light dark;
     --paper:        #f8f5ec;
@@ -208,10 +209,11 @@
   footer p { margin: 0 0 0.3rem; }
   footer a { color: var(--ink-soft); border-bottom: 1px dotted var(--rule-strong); text-decoration: none; }
   footer a:hover { color: var(--accent); border-color: var(--accent); }
-  /* ============ Page tabs (Status · Minutes) ============ */
+  /* ============ Page tabs (Status · Minutes · Spec text) ============ */
   .tabs {
     display: flex;
-    gap: 1.6rem;
+    flex-wrap: wrap;
+    gap: 0.4rem 1.6rem;
     margin-top: 1rem;
     font-family: "IBM Plex Mono", monospace;
     font-size: 0.74rem;
@@ -220,6 +222,7 @@
     letter-spacing: 0.16em;
   }
   .tabs a {
+    white-space: nowrap;  /* short fixed labels: wrap between tabs, never inside */
     color: var(--ink-soft);
     text-decoration: none;
     padding-bottom: 0.25rem;
@@ -227,6 +230,33 @@
   }
   .tabs a:hover { color: var(--accent); }
   .tabs a[aria-current="page"] { color: var(--ink); border-bottom-color: var(--accent); }
+
+  /* ============ Search pages: filter row + live status line ============ */
+  .search-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem 1.4rem;
+    margin-top: 0.75rem;
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 0.74rem;
+    color: var(--ink-soft);
+  }
+  .search-filters label { display: inline-flex; align-items: center; gap: 0.4rem; }
+  .search-filters select {
+    font: inherit;
+    color: var(--ink);
+    background: var(--paper);
+    border: 1px solid var(--rule-strong);
+    padding: 0.15rem 0.3rem;
+    max-width: 100%;
+  }
+  .search-status {
+    min-height: 1.2em;
+    margin-top: 0.9rem;
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 0.74rem;
+    color: var(--ink-soft);
+  }
 
   /* ============ Shared responsive tiers ============ */
   @media (max-width: 1100px) {

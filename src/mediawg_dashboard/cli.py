@@ -25,6 +25,13 @@ from mediawg_dashboard.fetch.minutes import (
     refresh_minutes,
     save_cache,
 )
+from mediawg_dashboard.fetch.spectext import (
+    fetch_head_sha,
+    fetch_raw,
+    load_spectext_cache,
+    refresh_spec_sources,
+    save_spectext_cache,
+)
 from mediawg_dashboard.fetch.horizontal import HorizontalResult, fetch_horizontal_reviews
 from mediawg_dashboard.fetch.support import fetch_support
 from mediawg_dashboard.fetch.w3c import fetch_registry_status, fetch_spec_status
@@ -48,7 +55,8 @@ from mediawg_dashboard.minutes import (
     split_by_window,
     tag_meeting,
 )
-from mediawg_dashboard.render import minutes_data_js, render_index, render_minutes
+from mediawg_dashboard.render import data_js, render_index, render_minutes, render_spectext
+from mediawg_dashboard.spectext import SpecSource, build_spectext_index
 from mediawg_dashboard.snapshots import read_history, record_snapshot, write_history
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
@@ -58,6 +66,7 @@ OUTPUT_PATH = REPO_ROOT / "output" / "index.html"
 HISTORY_PATH = REPO_ROOT / "data" / "history.json"
 LAST_GOOD_PATH = REPO_ROOT / "data" / "last_good.json"
 MINUTES_CACHE_PATH = REPO_ROOT / "data" / "minutes_cache.json"
+SPECTEXT_CACHE_PATH = REPO_ROOT / "data" / "spectext_cache.json"
 
 T = TypeVar("T")
 
@@ -155,6 +164,19 @@ def _refresh_minutes(
     return [tag_meeting(m, metas) for m in indexed], archived
 
 
+def _refresh_spectext(client: httpx.Client, metas: list[SpecMeta]) -> list[SpecSource]:
+    """Each spec's source rendered per line, at its branch head (cached by
+    commit; a failed spec keeps its last good copy)."""
+    cache = load_spectext_cache(SPECTEXT_CACHE_PATH)
+    sources = refresh_spec_sources(
+        metas, cache,
+        get_sha=lambda repo, branch: fetch_head_sha(client, repo, branch),
+        get_raw=lambda repo, sha, path: fetch_raw(client, repo, sha, path),
+    )
+    save_spectext_cache(SPECTEXT_CACHE_PATH, sources)
+    return list(sources.values())
+
+
 def cmd_refresh() -> int:
     metas = load_specs(CONFIG_PATH)
     registry_metas = load_registries(CONFIG_PATH)
@@ -189,6 +211,10 @@ def cmd_refresh() -> int:
         meetings, archived = _refresh_minutes(client, metas, now.date())
         print(f" {time.time()-t0:.1f}s ({len(meetings)} indexed, {len(archived)} link-only)",
               file=sys.stderr)
+        t0 = time.time()
+        print("  fetching spec sources…", end="", flush=True, file=sys.stderr)
+        spec_sources = _refresh_spectext(client, metas)
+        print(f" {time.time()-t0:.1f}s ({len(spec_sources)} specs)", file=sys.stderr)
 
     # Persist the merged (best-known) state for the next run's fallback.
     save_last_good(LAST_GOOD_PATH, specs, registries)
@@ -209,10 +235,13 @@ def cmd_refresh() -> int:
     (OUTPUT_PATH.parent / "minutes.html").write_text(
         render_minutes(minutes_index, meetings, now, archived)
     )
-    (OUTPUT_PATH.parent / "minutes-data.js").write_text(minutes_data_js(minutes_index))
+    (OUTPUT_PATH.parent / "minutes-data.js").write_text(data_js("MINUTES_INDEX", minutes_index))
+    spectext_index = build_spectext_index(spec_sources, metas)
+    (OUTPUT_PATH.parent / "spectext.html").write_text(render_spectext(spectext_index, now))
+    (OUTPUT_PATH.parent / "spectext-data.js").write_text(data_js("SPECTEXT_INDEX", spectext_index))
     static_copied = copy_static(STATIC_DIR, OUTPUT_PATH.parent)
     print(
-        f"wrote {OUTPUT_PATH} + minutes.html ({len(specs)} specs, {len(registries)} registries, "
+        f"wrote {OUTPUT_PATH} + minutes.html + spectext.html ({len(specs)} specs, {len(registries)} registries, "
         f"{len(meetings)} + {len(archived)} meetings, {len(static_copied)} static files)"
     )
     return 0

@@ -48,6 +48,15 @@ class SpecMeta(BaseModel):
     # Other names the WG uses for the spec ("EME", "MSE"). Used to tag
     # meeting-minutes topics that don't spell out the title.
     aliases: list[str] = Field(default_factory=list)
+    # The spec's source file in its repo (Bikeshed .bs or ReSpec .html) and the
+    # branch it lives on; used by spec text search. None = not searchable.
+    source: str | None = None
+    source_branch: str = "main"
+
+    @property
+    def label(self) -> str:
+        """Shortest name for the spec ("EME", "PiP"; the title if it has no alias)."""
+        return min([self.title, *self.aliases], key=len)
 
 
 class SpecStatus(BaseModel):

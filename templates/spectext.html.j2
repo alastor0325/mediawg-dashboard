@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+{% set page_title = "Spec text" %}
+{% include "_head.html.j2" %}
+<style>
+{% include "_base.css.j2" %}
+
+  .sintro { margin-top: 2rem; max-width: 52rem; color: var(--ink-soft); font-size: 0.92rem; }
+  .ssearch { margin-top: 1.2rem; }
+  .ssearch textarea {
+    width: 100%;
+    min-height: 6.5rem;
+    resize: vertical;
+    border: 1px solid var(--rule-strong);
+    background: var(--paper-warm);
+    color: var(--ink);
+    font: inherit;
+    font-size: 0.98rem;
+    padding: 0.7rem 0.8rem;
+    accent-color: var(--accent);
+  }
+  .ssearch textarea:focus { outline: none; border-color: var(--accent); }
+
+  /* One result: spec · file:lines (the answer: a link to those lines) ·
+     blame ↗ history ↗; the rendered text with the matched words marked; then
+     the raw source lines, collapsible (the first result opens them). */
+  .sres { border-bottom: 1px solid var(--rule); padding: 0.9rem 0; }
+  .sres-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.3rem 0.9rem; }
+  .sres-spec { font-weight: 600; color: var(--ink); }
+  a.sres-loc {
+    font-family: "IBM Plex Mono", monospace; font-size: 0.86rem; font-weight: 600; color: var(--ink);
+    text-decoration: none; border-bottom: 1px dotted var(--rule-strong); overflow-wrap: anywhere;
+  }
+  a.sres-loc:hover { color: var(--accent); border-color: var(--accent); }
+  .sres-link {
+    font-family: "IBM Plex Mono", monospace; font-size: 0.72rem; color: var(--ink-soft);
+    text-decoration: none; border-bottom: 1px dotted var(--rule-strong);
+  }
+  .sres-link:hover { color: var(--accent); border-color: var(--accent); }
+  .sres-text { margin: 0.45rem 0 0; font-size: 0.86rem; color: var(--ink-soft); overflow-wrap: anywhere; }
+  .sres-text mark { background: none; color: var(--ink); font-weight: 700; border-bottom: 2px solid var(--accent-soft); }
+  .sraw-box { margin-top: 0.45rem; }
+  /* Same expand affordance as the Minutes meeting rows: a muted ▸ that turns
+     accent on hover/focus and rotates when open. */
+  .sraw-toggle {
+    cursor: pointer; width: fit-content; list-style: none;
+    font-family: "IBM Plex Mono", monospace; font-size: 0.7rem; color: var(--muted);
+  }
+  .sraw-toggle::-webkit-details-marker { display: none; }
+  .sraw-toggle:focus-visible { outline: 1px dotted var(--accent); outline-offset: 2px; }
+  .sraw-caret { display: inline-block; margin-right: 0.4rem; transition: transform 120ms; }
+  .sraw-toggle:hover .sraw-caret, .sraw-toggle:focus-visible .sraw-caret { color: var(--accent); }
+  .sraw-box[open] .sraw-caret { transform: rotate(90deg); }
+  .sraw {
+    margin: 0.35rem 0 0; padding: 0.5rem 0.6rem;
+    background: var(--paper-warm); border: 1px solid var(--rule);
+    font-family: "IBM Plex Mono", monospace; font-size: 0.72rem; line-height: 1.55;
+    color: var(--ink-soft);
+  }
+  /* Number column + code column, so a wrapped line stays right of its number. */
+  .sraw-line { display: grid; grid-template-columns: 3.2rem minmax(0, 1fr); }
+  .sraw-num { color: var(--muted); user-select: none; }
+  .sraw-code { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .sraw-hit { color: var(--ink); }
+  .sraw-hit .sraw-num { color: var(--ink-soft); }
+
+  /* Indexed sources: what the search covers and at which commit. */
+  ul.ssources { list-style: none; margin: 0; padding: 0; }
+  .ssources li {
+    display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.9rem;
+    padding: 0.4rem 0; border-bottom: 1px dotted var(--rule); font-size: 0.86rem;
+  }
+  .ssources .src-path { font-family: "IBM Plex Mono", monospace; font-size: 0.74rem; color: var(--ink-soft); overflow-wrap: anywhere; }
+  .ssources a.src-sha { font-family: "IBM Plex Mono", monospace; font-size: 0.72rem; color: var(--ink-soft); text-decoration: none; border-bottom: 1px dotted var(--rule-strong); }
+  .ssources a.src-sha:hover { color: var(--accent); border-color: var(--accent); }
+  .sempty { color: var(--muted); padding: 1rem 0; }
+
+  @media (max-width: 640px) {
+    .sraw-line { grid-template-columns: 2.4rem minmax(0, 1fr); }
+  }
+</style>
+</head>
+<body>
+<div class="frame">
+
+{% set active_tab = 'spectext' %}
+{% set colophon_line = '№ ' ~ (specs | length) ~ ' spec sources · daily' %}
+{% include "_masthead.html.j2" %}
+
+  <p class="sintro">Paste text copied from a rendered spec to find the source lines it came from, with links to them on GitHub and to their blame and history.</p>
+
+  <form class="ssearch" role="search" target="_self" onsubmit="return false">
+    <textarea id="sq" aria-label="Rendered spec text to find" placeholder="e.g. User agents MUST support the Common Key Systems." autocomplete="off" spellcheck="false"></textarea>
+    <div class="search-filters">
+      <label>Spec
+        <select id="sspec">
+          <option value="">All</option>
+          {% for s in specs %}<option value="{{ s.shortname }}">{{ s.label }}</option>{% endfor %}
+        </select>
+      </label>
+    </div>
+    <div class="search-status" id="sstatus" aria-live="polite"></div>
+  </form>
+
+  <div id="sresults"></div>
+
+  <div class="section-head">
+    <span class="section-label">— Indexed sources</span>
+    <span class="section-rule"></span>
+    <span class="section-meta">links open the file at the indexed commit</span>
+  </div>
+  {% if specs %}
+  <ul class="ssources">
+    {% for s in specs %}
+    <li><span>{{ s.title }}</span><span class="src-path">{{ s.path }}</span><a class="src-sha" href="https://github.com/{{ s.repo }}/blob/{{ s.sha }}/{{ s.path }}" title="{{ s.sha }}">@{{ s.sha[:7] }} ↗</a></li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="sempty">No spec sources indexed yet.</p>
+  {% endif %}
+
+  <footer>
+    <p>A plain search in the repo misses rendered text, because the source wraps it in markup. So each spec's source file (Bikeshed or ReSpec) is read from GitHub at its branch head as of the last refresh (the commit shown above) and rendered to plain text line by line: tags are dropped, and <code>[=term=]</code>, <code>{{ '{{' }}Interface/member{{ '}}' }}</code>, <code>|var|</code> and <code>[[!REF]]</code> become the words a reader sees (plus <code>[$op$]</code>, markdown lists and <code>`code`</code> in Bikeshed sources). Matching ignores case, punctuation, line wrapping and a step number or bullet at the start of each pasted line, and uses the first 80 words of a paste. If there is no exact match, the longest run of 3 or more of the pasted words that appears is shown. Text the build generates (section and step numbers, indexes, cross-reference lists) is not in the source, so it can't be found.</p>
+    <p>Source &amp; commit history: <a href="https://github.com/alastor0325/mediawg-dashboard">github.com/alastor0325/mediawg-dashboard</a>.</p>
+  </footer>
+
+</div>
+<script src="spectext-data.js"></script>
+<script src="spectext-search.js"></script>
+</body>
+</html>

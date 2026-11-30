@@ -32,7 +32,7 @@
   .msearch-box:focus-within { border-color: var(--accent); }
   /* Native controls default to system blue, which reads as the CR-stage blue.
      They are interactive, so they take the accent; the clear button is grey. */
-  .msearch-box input, .msearch-filters input[type="checkbox"] { accent-color: var(--accent); }
+  .msearch-box input, .search-filters input[type="checkbox"] { accent-color: var(--accent); }
   .msearch-box input::-webkit-search-cancel-button { filter: grayscale(1); opacity: 0.6; cursor: pointer; }
   .mtopic-res {
     font-family: "IBM Plex Mono", monospace;
@@ -55,31 +55,6 @@
     font-size: 0.68rem;
     color: var(--muted);
     white-space: nowrap;
-  }
-  .msearch-filters {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.6rem 1.4rem;
-    margin-top: 0.75rem;
-    font-family: "IBM Plex Mono", monospace;
-    font-size: 0.74rem;
-    color: var(--ink-soft);
-  }
-  .msearch-filters label { display: inline-flex; align-items: center; gap: 0.4rem; }
-  .msearch-filters select {
-    font: inherit;
-    color: var(--ink);
-    background: var(--paper);
-    border: 1px solid var(--rule-strong);
-    padding: 0.15rem 0.3rem;
-    max-width: 100%;
-  }
-  .mstatus {
-    min-height: 1.2em;
-    margin-top: 0.9rem;
-    font-family: "IBM Plex Mono", monospace;
-    font-size: 0.74rem;
-    color: var(--ink-soft);
   }
 
   /* ============ Meetings + topics ============ */
@@ -210,7 +185,7 @@
     /* Count gets its own row rather than disappearing (narrow is first-class). */
     .mtg > summary { grid-template-columns: 1.2rem minmax(0, 1fr) auto; }
     .mtg > summary .mtg-count { grid-column: 2 / -1; grid-row: 3; }
-    .msearch-filters { flex-direction: column; }
+    .search-filters { flex-direction: column; }
   }
 </style>
 </head>
@@ -252,7 +227,7 @@
       <input type="search" id="mq" name="q" placeholder="Search topics, resolutions, discussion…" autocomplete="off" aria-label="Search the minutes">
       <span class="msearch-hint">press / to focus</span>
     </label>
-    <div class="msearch-filters">
+    <div class="search-filters">
       <label>Spec
         <select id="mspec">
           <option value="">All</option>
@@ -273,7 +248,7 @@
         </select>
       </label>
     </div>
-    <div class="mstatus" id="mstatus" aria-live="polite"></div>
+    <div class="search-status" id="mstatus" aria-live="polite"></div>
   </form>
 
   <div id="mresults" hidden></div>

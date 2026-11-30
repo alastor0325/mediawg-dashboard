@@ -1,4 +1,4 @@
-{# Shared masthead. Expects `active_tab` ("status" | "minutes"), `refreshed_iso`
+{# Shared masthead. Expects `active_tab` ("status" | "minutes" | "spectext"), `refreshed_iso`
    and `colophon_line`. The tabs are the only same-site links: they carry
    target="_self" to override the page's <base target="_blank">. #}
   <header class="masthead">
@@ -8,6 +8,7 @@
       <nav class="tabs" aria-label="Pages">
         <a href="index.html" target="_self"{% if active_tab == 'status' %} aria-current="page"{% endif %}>Status</a>
         <a href="minutes.html" target="_self"{% if active_tab == 'minutes' %} aria-current="page"{% endif %}>Minutes</a>
+        <a href="spectext.html" target="_self"{% if active_tab == 'spectext' %} aria-current="page"{% endif %}>Spec text</a>
       </nav>
     </div>
     <div class="colophon">

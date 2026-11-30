@@ -319,11 +319,6 @@ def url_needs_fetch(url: str, cache: MinutesCache, today: date) -> bool:
 
 # --- Index + per-spec summary ------------------------------------------------
 
-def _label(meta: SpecMeta) -> str:
-    """Shortest name for the spec ("EME", "PiP"; the title if it has no alias)."""
-    return min(spec_names(meta), key=len)
-
-
 def newest_first(items):
     """Meetings or archived minutes, newest first (ties broken by URL)."""
     return sorted(items, key=lambda m: (m.date, m.url), reverse=True)
@@ -391,7 +386,7 @@ def build_index(
     return {
         "window_label": WINDOW_LABEL,
         "specs": [
-            {"shortname": m.shortname, "label": _label(m), "names": spec_names(m)}
+            {"shortname": m.shortname, "label": m.label, "names": spec_names(m)}
             for m in metas
         ],
         "meetings": [

@@ -63,3 +63,21 @@ def test_load_specs_reads_aliases_and_defaults_to_empty(tmp_path):
     )
     a, b = load_specs(p)
     assert a.aliases == ["X", "Y"] and b.aliases == []
+
+
+def test_load_specs_reads_source_and_defaults_branch_to_main(tmp_path):
+    p = tmp_path / "specs.yaml"
+    p.write_text(
+        "specs:\n"
+        "  - {shortname: a, title: A, repo: w3c/a, source: index.bs}\n"
+        "  - {shortname: b, title: B, repo: w3c/b, source: index.html, source_branch: gh-pages}\n"
+        "  - {shortname: c, title: C, repo: w3c/c}\n"
+    )
+    a, b, c = load_specs(p)
+    assert (a.source, a.source_branch) == ("index.bs", "main")
+    assert (b.source, b.source_branch) == ("index.html", "gh-pages")
+    assert c.source is None
+
+
+def test_every_configured_spec_has_a_source():
+    assert all(m.source for m in load_specs(REPO_CONFIG))

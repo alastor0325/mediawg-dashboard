@@ -21,6 +21,8 @@ def load_specs(path: Path) -> list[SpecMeta]:
             hr_query=entry.get("hr_query"),
             published_rec=entry.get("published_rec"),
             aliases=entry.get("aliases") or [],
+            source=entry.get("source"),
+            source_branch=entry.get("source_branch") or "main",
         )
         for entry in data["specs"]
     ]

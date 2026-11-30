@@ -93,7 +93,7 @@ colour-blindness and greyscale.
 
 ## Minutes page
 
-- **Tabs** (`Status · Minutes`, in the masthead) are navigation, so the current
+- **Tabs** (`Status · Minutes · Spec text`, in the masthead) are navigation, so the current
   tab's underline uses `--accent`. They are the only same-site links and carry
   `target="_self"` to override the page's `<base target="_blank">`. Links to
   the Minutes tab from the Status page ("all N →") do the same.
@@ -124,6 +124,22 @@ colour-blindness and greyscale.
   topics were never fetched) and use smaller, softer type than indexed
   meetings. The mail subject is never the title: one mail often announces
   several days or groups, so its date and group can be wrong for the page.
+
+## Spec text page
+
+- One result per hit: spec label · **`file:lines ↗`** (the answer, so it is the
+  link to those lines, bold mono) · `blame ↗ history ↗`; then the rendered text
+  with only the matched **words** marked (bold ink, `--accent-soft` underline,
+  as on the Minutes page); then the raw source lines in a collapsible mono
+  block (number column + code column, matched lines in full ink). Only the
+  first result opens its source lines.
+- The expand toggle uses the Minutes caret: a muted `▸`, accent on
+  hover/focus, rotated when open; never the browser's own marker.
+- Partial matches and caps are stated once, in the status line ("Closest: 12
+  of 20 words in a row", "20+ exact matches", "first 80 of 200 words used"),
+  not repeated on each card, and never left silent.
+- "Indexed sources" lists every spec's file and the commit it was read at
+  (`@abc1234 ↗`), so a reader can see what the search covers.
 
 ## Responsive layout
 
