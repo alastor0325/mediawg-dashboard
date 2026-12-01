@@ -17,12 +17,14 @@ concurrency:
   group: pages
   cancel-in-progress: false
 
+# Build and deploy are separate jobs. deploy-pages looks up the
+# "github-pages" artifact through the API; as the step right after the upload
+# it sometimes found no artifact and failed, most likely because the API did
+# not list the new artifact yet. The job gap makes that much less likely, and
+# a failed deploy no longer takes the data cache save down with it.
 jobs:
-  refresh:
+  build:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -46,8 +48,10 @@ jobs:
       # falls back to the previous values instead of blanking the page. Rolling
       # key: each run saves a new cache; restore-keys pulls the most recent
       # previous one (runners are ephemeral + the files are gitignored).
+      # Restore and save are separate steps so the save depends only on the
+      # render succeeding, not on any later Pages step.
       - name: Restore saved data (snapshots + last-known-good)
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: data
           key: data-${{ github.run_id }}
@@ -60,6 +64,12 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python -m mediawg_dashboard.cli refresh
 
+      - name: Save data for the next run
+        uses: actions/cache/save@v4
+        with:
+          path: data
+          key: data-${{ github.run_id }}
+
       - name: Configure Pages
         uses: actions/configure-pages@v5
 
@@ -68,6 +78,13 @@ jobs:
         with:
           path: ./output
 
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
       - name: Deploy to Pages
         id: deploy
         uses: actions/deploy-pages@v4
